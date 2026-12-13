@@ -238,3 +238,85 @@ export const AGREEMENT = {
     'Floor stripping & waxing, carpet cleaning, electrostatic disinfection ' +
     'spray, window washing, and post-construction cleanup.',
 }
+
+// ============================================================================
+// v3 ADDITIONS — Client self-serve quote (/quote)
+// ============================================================================
+// Settings for the client-facing quote wizard. The client quote runs through
+// the SAME computeBid() engine and the SAME rates above — these settings only
+// translate the client's six simple answers into engine inputs and control
+// how the price range is shown.
+// ============================================================================
+
+export const CLIENT_QUOTE = {
+  // Price lock: client sees exact price -/+ this percent.
+  lockPercent: 0.15,
+
+  // Range ends are rounded to the nearest this many dollars.
+  roundTo: 25,
+
+  // Condition assumed for every client quote (confirmed later from video).
+  defaultCondition: 'normal',
+
+  // Frequency used when the client picks "Not sure yet".
+  defaultFrequency: '3x_week',
+
+  // Trash bins AND recycling bins estimated per this many sq ft (each).
+  // e.g. 500 → a 6,000 sq ft space = 12 trash + 12 recycling bins.
+  sqftPerBin: 500,
+
+  // Floor mix answers → share of total sq ft that is carpet.
+  floorMix: [
+    { id: 'mostly_carpet', label: 'Mostly carpet',                       blurb: 'Offices, cubicles, carpeted rooms', carpetShare: 0.8 },
+    { id: 'half',          label: 'About half carpet, half hard floor',  blurb: 'A mix of both',                     carpetShare: 0.5 },
+    { id: 'mostly_hard',   label: 'Mostly hard floor',                   blurb: 'Tile, VCT, concrete, LVP',          carpetShare: 0.2 },
+  ],
+
+  // Size ranges for clients who don't know exact square footage.
+  // `sqft` = the value priced; low/high widen the shown range.
+  sizeRanges: [
+    { id: 'xs', label: 'Under 2,500 sq ft',       sqft: 1750,  low: 1000,  high: 2500 },
+    { id: 's',  label: '2,500 – 5,000 sq ft',     sqft: 3750,  low: 2500,  high: 5000 },
+    { id: 'm',  label: '5,000 – 10,000 sq ft',    sqft: 7500,  low: 5000,  high: 10000 },
+    { id: 'l',  label: '10,000 – 20,000 sq ft',   sqft: 15000, low: 10000, high: 20000 },
+    { id: 'xl', label: 'Over 20,000 sq ft',       sqft: null,  low: 20000, high: null },  // → review, no instant price
+  ],
+
+  // Frequencies offered as side-by-side cards on the price screen.
+  // The client's pick is always shown, plus its neighbors from this list.
+  cardFrequencies: ['1x_week', '2x_week', '3x_week', '5x_week', '7x_week'],
+
+  // Facility types offered to clients, with client-friendly labels.
+  // `id` must match a key in PRODUCTION_RATES; 'other' → review, no price.
+  facilityTypes: [
+    { id: 'open_office',    label: 'Office, mostly carpet' },
+    { id: 'mixed_office',   label: 'Office, mixed floors' },
+    { id: 'medical_dental', label: 'Medical or dental' },
+    { id: 'warehouse',      label: 'Warehouse' },
+    { id: 'retail',         label: 'Retail' },
+    { id: 'school',         label: 'School' },
+    { id: 'church',         label: 'Church' },
+    { id: 'other',          label: 'Something else' },
+  ],
+
+  // Optional add-ons — shown to the client, quoted separately, never priced.
+  addOns: [
+    { id: 'strip_wax',        label: 'Floor strip & wax' },
+    { id: 'carpet_extract',   label: 'Carpet extraction' },
+    { id: 'windows',          label: 'Interior windows' },
+    { id: 'electrostatic',    label: 'Electrostatic disinfection' },
+    { id: 'post_construction', label: 'Post-construction cleanup' },
+  ],
+
+  // Months ahead offered for the start-month dropdown (service starts the
+  // first week of the chosen month).
+  startMonthsAhead: 3,
+
+  // Minimum monthly price. No range end is ever shown below this. The client
+  // never sees the word "minimum" — just a price at or above it.
+  minimumMonthly: 465,
+
+  // Add-ons that need eyes on the space: picking one skips instant pricing
+  // and sends the quote to review.
+  reviewAddOns: ['post_construction'],
+}

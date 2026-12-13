@@ -278,3 +278,19 @@ No re-architecture needed. The only file that has to change in any meaningful wa
 - **The pricing config is the only file Jessa or anyone non-technical should touch.** Lock down branch protection if you want, or have her submit changes via PR.
 
 Built with React 18, Vite 5, and Tailwind 3.
+
+---
+
+## Client instant quote (`/quote`) — v3, Phase 1
+
+A phone-first, self-serve quote for prospects at `bid.premierjanservices.com/quote`.
+The Consultant view at `/` is unchanged.
+
+- **Six questions:** facility type, square feet (or a size range), floor mix, restrooms, frequency, optional add-ons.
+- **Price screen:** monthly range (exact price ±15%, rounded to $25) plus three side-by-side frequency cards.
+- **Same engine:** answers are translated into the normal `computeBid()` inputs — no separate pricing math.
+- **Settings:** `CLIENT_QUOTE` at the bottom of `src/config/pricing.js` (lock %, floor splits, bins per sq ft, size ranges, $465 monthly minimum, which facility types/add-ons go to review).
+- **Goes to review instead of an instant price:** "Something else" facility type, over 20,000 sq ft, or post-construction cleanup.
+- **Lead capture:** Netlify Forms, form name `client-quote` (Netlify → Forms). Turn on form detection in the Netlify site settings if submissions don't appear. Phase 2 replaces this with an emailed PDF proposal and a lead log.
+
+**Test locally:** `npm run dev`, then open `http://localhost:5173/quote`.

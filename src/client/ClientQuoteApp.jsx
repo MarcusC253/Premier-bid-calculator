@@ -260,6 +260,7 @@ function QFacility({ answers, set }) {
             selected={answers.facility_type === t.id}
             onClick={() => set({ facility_type: t.id })}
             label={t.label}
+            blurb={t.blurb}
           />
         ))}
       </div>
@@ -417,6 +418,7 @@ function PriceScreen({ quote, answers, set }) {
 
   const { pick, cards } = quote
   const facilityLabel = CLIENT_QUOTE.facilityTypes.find((t) => t.id === answers.facility_type)?.label
+  const floorLabel = CLIENT_QUOTE.floorMix.find((m) => m.id === answers.floor_mix)?.short
   const lockPct = Math.round(CLIENT_QUOTE.lockPercent * 100)
 
   return (
@@ -429,7 +431,7 @@ function PriceScreen({ quote, answers, set }) {
         <div className="text-sm text-navy-500">
           {pick.label}
           {quote.frequencyAssumed && ' (our suggestion)'} · {quote.sqftIsEstimate ? 'about ' : ''}
-          {quote.sqftUsed.toLocaleString('en-US')} sq ft · {facilityLabel}
+          {quote.sqftUsed.toLocaleString('en-US')} sq ft{floorLabel ? `, ${floorLabel}` : ''} · {facilityLabel}
         </div>
       </div>
 

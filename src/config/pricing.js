@@ -266,10 +266,11 @@ export const CLIENT_QUOTE = {
   sqftPerBin: 500,
 
   // Floor mix answers → share of total sq ft that is carpet.
+  // `short` is the wording shown on the price screen and the PDF.
   floorMix: [
-    { id: 'mostly_carpet', label: 'Mostly carpet',                       blurb: 'Offices, cubicles, carpeted rooms', carpetShare: 0.8 },
-    { id: 'half',          label: 'About half carpet, half hard floor',  blurb: 'A mix of both',                     carpetShare: 0.5 },
-    { id: 'mostly_hard',   label: 'Mostly hard floor',                   blurb: 'Tile, VCT, concrete, LVP',          carpetShare: 0.2 },
+    { id: 'mostly_carpet', label: 'Mostly carpet',                       short: 'mostly carpet',     blurb: 'Offices, cubicles, carpeted rooms', carpetShare: 0.8 },
+    { id: 'half',          label: 'About half carpet, half hard floor',  short: 'carpet + hard floor', blurb: 'A mix of both',                   carpetShare: 0.5 },
+    { id: 'mostly_hard',   label: 'Mostly hard floor',                   short: 'mostly hard floor', blurb: 'Tile, VCT, concrete, LVP',          carpetShare: 0.2 },
   ],
 
   // Size ranges for clients who don't know exact square footage.
@@ -289,8 +290,8 @@ export const CLIENT_QUOTE = {
   // Facility types offered to clients, with client-friendly labels.
   // `id` must match a key in PRODUCTION_RATES; 'other' → review, no price.
   facilityTypes: [
-    { id: 'open_office',    label: 'Office, mostly carpet' },
-    { id: 'mixed_office',   label: 'Office, mixed floors' },
+    { id: 'open_office',    label: 'Office, open layout',      blurb: 'Cubicles or open work areas' },
+    { id: 'mixed_office',   label: 'Office, private offices',  blurb: 'Separate offices, rooms and hallways' },
     { id: 'medical_dental', label: 'Medical or dental' },
     { id: 'warehouse',      label: 'Warehouse' },
     { id: 'retail',         label: 'Retail' },

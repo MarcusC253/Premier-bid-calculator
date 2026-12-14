@@ -93,13 +93,14 @@ export async function buildProposalPdf({ leadId, contact, answers, quote, accept
   // ---- Price box ------------------------------------------------------------
   const pick = quote.pick
   const facilityLabel = CLIENT_QUOTE.facilityTypes.find(t => t.id === answers.facility_type)?.label ?? ''
+  const floorLabel = CLIENT_QUOTE.floorMix.find(m => m.id === answers.floor_mix)?.short
   y -= 14
   const boxH = 108
   page.drawRectangle({ x: M, y: y - boxH, width: PAGE_W - 2 * M, height: boxH, color: PAPER })
   page.drawRectangle({ x: M, y: y - boxH, width: 4, height: boxH, color: GOLD })
   text('ESTIMATED MONTHLY INVESTMENT', { x: M + 20, y: y - 22, size: 8, font: fonts.bold, color: NAVY })
   text(`${money(pick.low)} – ${money(pick.high)}`, { x: M + 20, y: y - 52, size: 26, font: fonts.serif })
-  text(`${pick.label}  ·  ${quote.sqftIsEstimate ? 'about ' : ''}${quote.sqftUsed.toLocaleString('en-US')} sq ft  ·  ${facilityLabel}  ·  ${answers.restrooms} restroom${Number(answers.restrooms) === 1 ? '' : 's'}`,
+  text(`${pick.label}  ·  ${quote.sqftIsEstimate ? 'about ' : ''}${quote.sqftUsed.toLocaleString('en-US')} sq ft${floorLabel ? `, ${floorLabel}` : ''}  ·  ${facilityLabel}  ·  ${answers.restrooms} restroom${Number(answers.restrooms) === 1 ? '' : 's'}`,
     { x: M + 20, y: y - 72, size: 9.5, color: NAVY })
   text(`Price locked within ±${Math.round(CLIENT_QUOTE.lockPercent * 100)}% pending video walkthrough confirmation.`,
     { x: M + 20, y: y - 90, size: 9.5, font: fonts.bold })

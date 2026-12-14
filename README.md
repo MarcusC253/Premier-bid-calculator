@@ -297,12 +297,11 @@ The Consultant view at `/` is unchanged.
 
 ### Phase 2 — emailed PDF proposal + lead log
 
-When a client taps **Send me my proposal**, `netlify/functions/send-proposal.mjs`:
+Clients must enter name, business, email, phone and address **before** they see a price.
+`netlify/functions/send-proposal.mjs` runs twice and always recalculates the price on the server:
 
-1. Recalculates the quote on the server (browser prices are never trusted).
-2. Builds a branded PDF proposal (`netlify/lib/proposal-pdf.mjs`) and emails it to the client through Resend, with an **Accept & start onboarding** button.
-3. Emails a summary to `PROPOSAL_NOTIFY`.
-4. Adds a row to the Google Sheet lead log.
+1. **See my price** (step `lead`): adds a row to the Google Sheet (status *Saw price*) and emails a "New lead" summary to `PROPOSAL_NOTIFY` — even if the client leaves right after.
+2. **Email me my proposal** (step `proposal`): builds a branded PDF (`netlify/lib/proposal-pdf.mjs`) for the frequency they picked, emails it through Resend with an **Accept & start onboarding** button, and updates the same row to *Quoted*.
 
 Quotes that need review (post-construction, over 20,000 sq ft, "Something else") get a short "we'll reach out" email instead, and you get a REVIEW alert.
 

@@ -1,19 +1,24 @@
 // ============================================================================
 // POST /.netlify/functions/send-proposal
-// Body: { answers, contact }  (from src/client/ClientQuoteApp.jsx)
+// Called twice by src/client/ClientQuoteApp.jsx. Always recalculates the
+// quote server-side (never trusts browser prices).
 //
-// 1. Recalculates the quote server-side (never trusts browser prices).
-// 2. Instant-price leads: builds the PDF proposal and emails it to the client,
-//    with a copy to PROPOSAL_NOTIFY. Review leads: emails the client a short
-//    "we'll be in touch" note and alerts PROPOSAL_NOTIFY.
-// 3. Logs the lead to the Google Sheet (if LEADS_WEBHOOK_URL is set).
+// step 'lead'  { answers, contact }
+//   Contact details are captured BEFORE the client sees a price. Logs the
+//   lead, alerts PROPOSAL_NOTIFY, returns { leadId, token }. Review leads
+//   (post-construction, >20k sq ft, "Something else") also get a short
+//   "we'll reach out" email here — they never see a price.
+//
+// step 'proposal'  { answers, contact, leadId, token }
+//   From the price screen. Builds the PDF for the frequency they picked,
+//   emails it to the client, and updates the same lead row to "Quoted".
 // ============================================================================
 
 import { computeClientQuote, upcomingStartMonths } from '../../src/lib/calculate.js'
 import { CLIENT_QUOTE, COMPANY } from '../../src/config/pricing.js'
 import { buildProposalPdf } from '../lib/proposal-pdf.mjs'
 import {
-  acceptUrl, dollars, esc, json, logLead, newLeadId, notifyList, sendEmail,
+  acceptUrl, dollars, esc, json, logLead, newLeadId, notifyList, sendEmail, signLead, verifyLead,
 } from '../lib/shared.mjs'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -39,58 +44,81 @@ export const handler = async (event) => {
 
   // ---- Recalculate ------------------------------------------------------------
   const quote = computeClientQuote(answers)
-  const leadId = newLeadId()
   const startMonthLabel = upcomingStartMonths(12).find(m => m.value === contact.start_month)?.label || ''
   const addOnLabels = answers.add_ons.map(id => CLIENT_QUOTE.addOns.find(a => a.id === id)?.label).join(', ')
+  const ctx = { contact, answers, quote, addOnLabels, startMonthLabel }
 
-  let clientResult, notifyResult
   try {
-    if (quote.needsReview) {
-      clientResult = await sendEmail({
-        to: contact.contact_email,
-        replyTo: COMPANY.email,
-        subject: `We received your cleaning quote request — ${COMPANY.shortName}`,
-        html: reviewClientHtml({ contact }),
-        text: `Hi ${contact.contact_name}, thanks for your request. Spaces like yours are priced individually, so we'll reach out within one business day with your quote. Questions? Call ${COMPANY.phone}.`,
-      })
-    } else {
-      const link = acceptUrl(leadId)
-      const pdfBytes = await buildProposalPdf({ leadId, contact, answers, quote, acceptLink: link, startMonthLabel })
-      clientResult = await sendEmail({
-        to: contact.contact_email,
-        replyTo: COMPANY.email,
-        subject: `Your cleaning proposal from ${COMPANY.shortName}: ${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/month`,
-        html: proposalClientHtml({ contact, quote, link }),
-        text: `Hi ${contact.contact_name}, your estimated monthly price is ${dollars(quote.pick.low)}–${dollars(quote.pick.high)} (${quote.pick.label}). Your proposal is attached. Accept and start onboarding: ${link}`,
-        attachments: [{ filename: `Premier-Janitorial-Proposal-${leadId}.pdf`, content: Buffer.from(pdfBytes).toString('base64') }],
-      })
-    }
-
-    notifyResult = await sendEmail({
-      to: notifyList(),
-      subject: `${quote.needsReview ? 'REVIEW' : 'New quote'}: ${contact.business_name} — ${quote.needsReview ? quote.reviewReason : `${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/mo`}`,
-      html: notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel }),
-      text: `${leadId} ${contact.business_name} ${contact.contact_email} ${contact.contact_phone}`,
-    })
+    if (body.step === 'proposal') return await stepProposal(body, ctx)
+    return await stepLead(ctx)
   } catch (err) {
-    console.error('Email failed', err)
-    await logLead(row({ leadId, contact, answers, quote, addOnLabels, status: 'Email failed' }))
-    return json(502, { error: 'Email failed' })
+    console.error('send-proposal failed', err)
+    return json(502, { error: 'Send failed' })
+  }
+}
+
+// ---- Step 1: capture the lead before the price is shown ----------------------
+async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel }) {
+  const leadId = newLeadId()
+
+  if (quote.needsReview) {
+    await sendEmail({
+      to: contact.contact_email,
+      replyTo: COMPANY.email,
+      subject: `We received your cleaning quote request — ${COMPANY.shortName}`,
+      html: reviewClientHtml({ contact }),
+      text: `Hi ${contact.contact_name}, thanks for your request. Spaces like yours are priced individually, so we'll reach out within one business day with your quote. Questions? Call ${COMPANY.phone}.`,
+    })
   }
 
-  const log = await logLead(row({
-    leadId, contact, answers, quote, addOnLabels,
-    status: quote.needsReview ? 'Needs review' : 'Quoted',
+  await sendEmail({
+    to: notifyList(),
+    subject: quote.needsReview
+      ? `REVIEW: ${contact.business_name} — ${quote.reviewReason}`
+      : `New lead: ${contact.business_name} — saw ${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/mo`,
+    html: notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel }),
+    text: `${leadId} ${contact.business_name} ${contact.contact_email} ${contact.contact_phone}`,
+  })
+
+  await logLead(row({
+    action: 'quote', leadId, contact, answers, quote, addOnLabels,
+    status: quote.needsReview ? 'Needs review' : 'Saw price',
   }))
 
-  return json(200, {
-    ok: true,
-    leadId,
-    needsReview: quote.needsReview,
-    emailed: clientResult.sent,
-    notified: notifyResult.sent,
-    logged: log.logged,
+  return json(200, { ok: true, leadId, token: signLead(leadId), needsReview: quote.needsReview })
+}
+
+// ---- Step 2: email the proposal for the option they picked -------------------
+async function stepProposal(body, { contact, answers, quote, addOnLabels, startMonthLabel }) {
+  const { leadId, token } = body
+  if (!verifyLead(leadId, token)) return json(403, { error: 'Bad lead token' })
+
+  if (quote.needsReview) {
+    // Answers changed after the lead step into a review case.
+    await sendEmail({
+      to: contact.contact_email,
+      replyTo: COMPANY.email,
+      subject: `We received your cleaning quote request — ${COMPANY.shortName}`,
+      html: reviewClientHtml({ contact }),
+      text: `Hi ${contact.contact_name}, we'll reach out within one business day with your quote.`,
+    })
+    await logLead(row({ action: 'update', leadId, contact, answers, quote, addOnLabels, status: 'Needs review' }))
+    return json(200, { ok: true, leadId, needsReview: true })
+  }
+
+  const link = acceptUrl(leadId)
+  const pdfBytes = await buildProposalPdf({ leadId, contact, answers, quote, acceptLink: link, startMonthLabel })
+  const sent = await sendEmail({
+    to: contact.contact_email,
+    replyTo: COMPANY.email,
+    subject: `Your cleaning proposal from ${COMPANY.shortName}: ${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/month`,
+    html: proposalClientHtml({ contact, quote, link }),
+    text: `Hi ${contact.contact_name}, your estimated monthly price is ${dollars(quote.pick.low)}–${dollars(quote.pick.high)} (${quote.pick.label}). Your proposal is attached. Accept and start onboarding: ${link}`,
+    attachments: [{ filename: `Premier-Janitorial-Proposal-${leadId}.pdf`, content: Buffer.from(pdfBytes).toString('base64') }],
   })
+
+  await logLead(row({ action: 'update', leadId, contact, answers, quote, addOnLabels, status: 'Quoted' }))
+  return json(200, { ok: true, leadId, needsReview: false, emailed: sent.sent })
 }
 
 // ---------------------------------------------------------------------------
@@ -101,9 +129,9 @@ function pick(obj, keys) {
   return out
 }
 
-function row({ leadId, contact, answers, quote, addOnLabels, status }) {
+function row({ action, leadId, contact, answers, quote, addOnLabels, status }) {
   return {
-    action: 'quote',
+    action,
     id: leadId,
     status,
     business_name: contact.business_name,
@@ -156,7 +184,8 @@ function reviewClientHtml({ contact }) {
 function notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel }) {
   const r = (k, v) => `<tr><td style="padding:4px 12px 4px 0;color:#506C90;font-size:13px">${k}</td><td style="font-size:13px">${esc(v)}</td></tr>`
   return shell(`
-<div style="font-size:18px;font-weight:bold;margin:0 0 12px">${quote.needsReview ? 'Needs review' : 'New instant quote'} — ${esc(contact.business_name)}</div>
+<div style="font-size:18px;font-weight:bold;margin:0 0 12px">${quote.needsReview ? 'Needs review' : 'New lead — saw their price'} — ${esc(contact.business_name)}</div>
+<p style="font-size:13px;color:#506C90;margin:0 0 12px">${quote.needsReview ? 'They did not see a price. Reach out within one business day.' : 'They have not asked for the proposal yet. The sheet row changes to Quoted if they do.'}</p>
 <table cellpadding="0" cellspacing="0">
 ${r('Lead', leadId)}
 ${quote.needsReview ? r('Why review', quote.reviewReason) : r('Range', `${dollars(quote.pick.low)} – ${dollars(quote.pick.high)} / mo (exact ${dollars(quote.pick.exact)})`)}

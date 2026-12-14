@@ -1,6 +1,8 @@
 /**
  * Premier Janitorial — Client Quote Lead Log (Google Apps Script)
  * ============================================================================
+ * Status flow: Saw price → Quoted → Accepted   (or Needs review)
+ *
  * SETUP (one time, about 5 minutes):
  *  1. Create a blank Google Sheet named "Premier Quote Leads".
  *  2. Extensions → Apps Script. Delete what's there, paste this whole file.
@@ -42,6 +44,19 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     if (data.action === 'accept') return out(markAccepted(sheet, data.id));
+    if (data.action === 'update') {
+      const r = findRow(sheet, data.id);
+      if (r) {
+        sheet.getRange(r, 3).setValue(data.status);
+        sheet.getRange(r, 11, 1, 11).setValues([[
+          data.facility_type, data.sqft, data.sqft_is_estimate, data.floor_mix,
+          data.restrooms, data.frequency, data.add_ons,
+          data.price_low, data.price_high, data.price_exact, data.review_reason,
+        ]]);
+        return out({ ok: true });
+      }
+      // Row missing (e.g. sheet set up mid-way): fall through and add it.
+    }
     sheet.appendRow([
       new Date(), data.id, data.status, '',
       data.business_name, data.contact_name, data.contact_email, data.contact_phone,
@@ -56,16 +71,19 @@ function doPost(e) {
   }
 }
 
+function findRow(sheet, id) {
+  if (sheet.getLastRow() < 2) return 0;
+  const ids = sheet.getRange(2, 2, sheet.getLastRow() - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) if (ids[i][0] === id) return i + 2;
+  return 0;
+}
+
 function markAccepted(sheet, id) {
-  const ids = sheet.getRange(2, 2, Math.max(sheet.getLastRow() - 1, 1), 1).getValues();
-  for (let i = 0; i < ids.length; i++) {
-    if (ids[i][0] === id) {
-      sheet.getRange(i + 2, 3).setValue('Accepted');
-      if (!sheet.getRange(i + 2, 4).getValue()) sheet.getRange(i + 2, 4).setValue(new Date());
-      return { ok: true };
-    }
-  }
-  return { ok: false, error: 'id not found' };
+  const r = findRow(sheet, id);
+  if (!r) return { ok: false, error: 'id not found' };
+  sheet.getRange(r, 3).setValue('Accepted');
+  if (!sheet.getRange(r, 4).getValue()) sheet.getRange(r, 4).setValue(new Date());
+  return { ok: true };
 }
 
 function getSheet() {

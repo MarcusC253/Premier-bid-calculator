@@ -33,7 +33,7 @@ const initialContact = {
   start_month: '',
 }
 
-// Screens: 1–6 = questions, 'price', 'contact', 'done'
+// Screens: 1–6 = questions, 'contact' (required before the price), 'price', 'done'
 export default function ClientQuoteApp() {
   const [screen, setScreen] = useState(() =>
     window.location.pathname.replace(/\/+$/, '') === '/quote/accepted' ? 'accepted' : 1)
@@ -42,6 +42,8 @@ export default function ClientQuoteApp() {
   const [error, setError] = useState('')
   const [contactErrors, setContactErrors] = useState({})
   const [sending, setSending] = useState(false)
+  // Set once the contact details are captured: { leadId, token }.
+  const [lead, setLead] = useState(null)
 
   const quote = useMemo(
     () => (typeof screen === 'number' || screen === 'accepted' ? null : computeClientQuote(answers)),
@@ -70,14 +72,13 @@ export default function ClientQuoteApp() {
     if (typeof screen === 'number') {
       const msg = validateQuestion(screen)
       if (msg) return setError(msg)
-      return go(screen < QUESTION_COUNT ? screen + 1 : 'price')
+      return go(screen < QUESTION_COUNT ? screen + 1 : 'contact')
     }
-    if (screen === 'price') return go('contact')
   }
 
   function handleBack() {
-    if (screen === 'contact') return go('price')
     if (screen === 'price') return go(QUESTION_COUNT)
+    if (screen === 'contact') return go(QUESTION_COUNT)
     if (typeof screen === 'number' && screen > 1) return go(screen - 1)
   }
 
@@ -93,15 +94,33 @@ export default function ClientQuoteApp() {
     return Object.keys(e).length === 0
   }
 
-  async function handleSubmit() {
+  // Contact screen → capture the lead, then reveal the price.
+  async function handleSeePrice() {
     if (!validateContact()) return
+    if (lead) return go(quote?.needsReview ? 'done' : 'price') // already captured
     setSending(true)
     setError('')
     try {
-      await submitLead({ answers, contact, quote })
+      const res = await postQuote({ step: 'lead', answers, contact })
+      backupToNetlifyForms({ answers, contact, quote }).catch(() => {})
+      setLead({ leadId: res.leadId, token: res.token })
+      go(res.needsReview ? 'done' : 'price')
+    } catch {
+      setError(`Something went wrong. Please call us at ${COMPANY.phone}.`)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  // Price screen → email the PDF proposal for the option they picked.
+  async function handleSendProposal() {
+    setSending(true)
+    setError('')
+    try {
+      await postQuote({ step: 'proposal', answers, contact, ...lead })
       go('done')
     } catch {
-      setError(`Something went wrong sending your request. Please call us at ${COMPANY.phone}.`)
+      setError(`Something went wrong sending your proposal. Please call us at ${COMPANY.phone}.`)
     } finally {
       setSending(false)
     }
@@ -162,7 +181,7 @@ export default function ClientQuoteApp() {
                 </button>
                 <button
                   type="button"
-                  onClick={screen === 'contact' ? handleSubmit : handleNext}
+                  onClick={screen === 'contact' ? handleSeePrice : screen === 'price' ? handleSendProposal : handleNext}
                   disabled={sending}
                   className="px-6 py-3 bg-ink text-white rounded-lg font-medium text-sm
                              hover:bg-navy-700 transition-colors shadow-card flex items-center gap-2
@@ -188,9 +207,8 @@ export default function ClientQuoteApp() {
 
 function nextLabel(screen, quote, sending) {
   if (sending) return 'Sending…'
-  if (screen === QUESTION_COUNT) return 'See my price'
-  if (screen === 'price') return quote?.needsReview ? 'Request my quote' : 'Send me my proposal'
-  if (screen === 'contact') return quote?.needsReview ? 'Request my quote' : 'Send me my proposal'
+  if (screen === 'contact') return quote?.needsReview ? 'Request my quote' : 'See my price'
+  if (screen === 'price') return 'Email me my proposal'
   return 'Next'
 }
 
@@ -480,8 +498,11 @@ function ContactScreen({ contact, setContact, errors }) {
   return (
     <div className="space-y-5 animate-fade-up">
       <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
-        Where should we send your proposal?
+        Where should we send your quote?
       </h2>
+      <p className="text-sm text-navy-500 -mt-2">
+        Enter your details to see your price instantly. We'll only contact you about your quote.
+      </p>
       <div className="space-y-4">
         <Field label="Your name" error={errors.contact_name}>
           <TextInput value={contact.contact_name} onChange={c('contact_name')} autoComplete="name" />
@@ -530,7 +551,7 @@ function DoneScreen({ contact, quote }) {
       <p className="text-[15px] text-navy-600 leading-relaxed max-w-sm mx-auto">
         {quote?.needsReview
           ? `We'll reach out to ${contact.contact_email} within one business day with your quote.`
-          : `We'll send it to ${contact.contact_email}. Ready to get started? Tap "Accept & start onboarding" in the email and we'll walk you through a quick video tour of your space.`}
+          : `It's on its way to ${contact.contact_email}. Ready to get started? Tap "Accept & start onboarding" in the email and we'll walk you through a quick video tour of your space.`}
       </p>
       <p className="text-sm text-navy-400">
         Questions? Call {COMPANY.phone}
@@ -559,17 +580,19 @@ function AcceptedScreen() {
 // ---------------------------------------------------------------------------
 // Lead capture
 // ---------------------------------------------------------------------------
-// Primary: the send-proposal function (recalculates the price on the server,
-// emails the PDF proposal, logs to the Google Sheet).
+// Primary: the send-proposal function, called twice:
+//   step 'lead'     — on the contact screen, before the price is shown:
+//                     logs the lead and alerts the owner.
+//   step 'proposal' — on the price screen: emails the PDF for the chosen
+//                     frequency and updates the same lead row.
 // Backup: a Netlify Forms copy (Netlify → Forms → "client-quote"), so no lead
 // is lost even if email or the sheet is misconfigured.
 
-async function submitLead({ answers, contact, quote }) {
-  backupToNetlifyForms({ answers, contact, quote }).catch(() => {})
+async function postQuote(payload) {
   const res = await fetch('/.netlify/functions/send-proposal', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ answers, contact }),
+    body: JSON.stringify(payload),
   })
   if (!res.ok) throw new Error(`send-proposal failed: ${res.status}`)
   return res.json()

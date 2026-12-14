@@ -293,13 +293,13 @@ export const CLIENT_QUOTE = {
     // One office choice for clients. Priced at the 'mixed_office' production
     // rate (3,000 sq ft/hr) — the more conservative of the two office rates.
     // Change the id to 'open_office' to price client offices at 3,500 sq ft/hr.
-    { id: 'mixed_office',   label: 'Admin office' },
-    { id: 'medical_dental', label: 'Medical or dental' },
+    { id: 'mixed_office',   label: 'Admin Office' },
+    { id: 'medical_dental', label: 'Medical or Dental' },
     { id: 'warehouse',      label: 'Warehouse' },
     { id: 'retail',         label: 'Retail' },
     { id: 'school',         label: 'School' },
     { id: 'church',         label: 'Church' },
-    { id: 'other',          label: 'Something else' },
+    { id: 'other',          label: 'Something Else' },
   ],
 
   // Optional add-ons — shown to the client, quoted separately, never priced.

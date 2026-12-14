@@ -197,7 +197,7 @@ export function computeClientQuote(answers) {
 
   // ---- Cases that skip instant pricing --------------------------------------
   if (answers.facility_type === 'other') {
-    return review('Facility type "Something else" — needs a quick call to price.')
+    return review('Facility type "Something Else" — needs a quick call to price.')
   }
   const reviewAddOn = (answers.add_ons || []).find(id => cfg.reviewAddOns.includes(id))
   if (reviewAddOn) {

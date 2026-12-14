@@ -290,8 +290,10 @@ export const CLIENT_QUOTE = {
   // Facility types offered to clients, with client-friendly labels.
   // `id` must match a key in PRODUCTION_RATES; 'other' → review, no price.
   facilityTypes: [
-    { id: 'open_office',    label: 'Office, open layout',      blurb: 'Cubicles or open work areas' },
-    { id: 'mixed_office',   label: 'Office, private offices',  blurb: 'Separate offices, rooms and hallways' },
+    // One office choice for clients. Priced at the 'mixed_office' production
+    // rate (3,000 sq ft/hr) — the more conservative of the two office rates.
+    // Change the id to 'open_office' to price client offices at 3,500 sq ft/hr.
+    { id: 'mixed_office',   label: 'Admin office' },
     { id: 'medical_dental', label: 'Medical or dental' },
     { id: 'warehouse',      label: 'Warehouse' },
     { id: 'retail',         label: 'Retail' },

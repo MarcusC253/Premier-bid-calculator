@@ -61,28 +61,30 @@ export const handler = async (event) => {
 async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel }) {
   const leadId = newLeadId()
 
+  // Capturing the lead must never fail because of email: log first, then
+  // try the emails and only record problems in the function log.
+  await logLead(row({
+    action: 'quote', leadId, contact, answers, quote, addOnLabels,
+    status: quote.needsReview ? 'Needs review' : 'Saw price',
+  }))
+
   if (quote.needsReview) {
-    await sendEmail({
+    await safe('review email', () => sendEmail({
       to: contact.contact_email,
       replyTo: COMPANY.email,
       subject: `We received your cleaning quote request — ${COMPANY.shortName}`,
       html: reviewClientHtml({ contact }),
       text: `Hi ${contact.contact_name}, thanks for your request. Spaces like yours are priced individually, so we'll reach out within one business day with your quote. Questions? Call ${COMPANY.phone}.`,
-    })
+    }))
   }
 
-  await sendEmail({
+  await safe('owner alert', () => sendEmail({
     to: notifyList(),
     subject: quote.needsReview
       ? `REVIEW: ${contact.business_name} — ${quote.reviewReason}`
       : `New lead: ${contact.business_name} — saw ${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/mo`,
     html: notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel }),
     text: `${leadId} ${contact.business_name} ${contact.contact_email} ${contact.contact_phone}`,
-  })
-
-  await logLead(row({
-    action: 'quote', leadId, contact, answers, quote, addOnLabels,
-    status: quote.needsReview ? 'Needs review' : 'Saw price',
   }))
 
   return json(200, { ok: true, leadId, token: signLead(leadId), needsReview: quote.needsReview })
@@ -122,6 +124,10 @@ async function stepProposal(body, { contact, answers, quote, addOnLabels, startM
 }
 
 // ---------------------------------------------------------------------------
+
+async function safe(label, fn) {
+  try { return await fn() } catch (err) { console.error(`${label} failed:`, err.message || err); return null }
+}
 
 function pick(obj, keys) {
   const out = {}

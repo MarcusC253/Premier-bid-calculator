@@ -35,7 +35,8 @@ const initialContact = {
 
 // Screens: 1–6 = questions, 'price', 'contact', 'done'
 export default function ClientQuoteApp() {
-  const [screen, setScreen] = useState(1)
+  const [screen, setScreen] = useState(() =>
+    window.location.pathname.replace(/\/+$/, '') === '/quote/accepted' ? 'accepted' : 1)
   const [answers, setAnswers] = useState(initialAnswers)
   const [contact, setContact] = useState(initialContact)
   const [error, setError] = useState('')
@@ -43,7 +44,7 @@ export default function ClientQuoteApp() {
   const [sending, setSending] = useState(false)
 
   const quote = useMemo(
-    () => (typeof screen === 'number' ? null : computeClientQuote(answers)),
+    () => (typeof screen === 'number' || screen === 'accepted' ? null : computeClientQuote(answers)),
     [screen, answers],
   )
 
@@ -144,10 +145,11 @@ export default function ClientQuoteApp() {
               <ContactScreen contact={contact} setContact={setContact} errors={contactErrors} />
             )}
             {screen === 'done' && <DoneScreen contact={contact} quote={quote} />}
+            {screen === 'accepted' && <AcceptedScreen />}
 
             {error && <div className="mt-4 text-sm text-red-600">{error}</div>}
 
-            {screen !== 'done' && (
+            {screen !== 'done' && screen !== 'accepted' && (
               <div className="mt-8 pt-6 border-t border-navy-100 flex items-center justify-between gap-3">
                 <button
                   type="button"
@@ -537,13 +539,43 @@ function DoneScreen({ contact, quote }) {
   )
 }
 
+function AcceptedScreen() {
+  const invalid = new URLSearchParams(window.location.search).get('status') === 'invalid'
+  return (
+    <div className="space-y-4 animate-fade-up text-center py-4">
+      <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
+        {invalid ? "That link didn't work" : "You're all set. Welcome to Premier."}
+      </h2>
+      <p className="text-[15px] text-navy-600 leading-relaxed max-w-sm mx-auto">
+        {invalid
+          ? `Please call us at ${COMPANY.phone} or reply to your proposal email and we'll get you started.`
+          : "We've been notified and will reach out within one business day with simple instructions for your 2–4 minute video walkthrough and a time for your access setup call."}
+      </p>
+      <p className="text-sm text-navy-400">Questions? Call {COMPANY.phone}</p>
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------------------
-// Lead capture (Phase 1): Netlify Forms — no server code needed.
-// Submissions appear in Netlify → Forms → "client-quote". Phase 2 replaces
-// this with a function that emails the PDF proposal and logs to the sheet.
+// Lead capture
 // ---------------------------------------------------------------------------
+// Primary: the send-proposal function (recalculates the price on the server,
+// emails the PDF proposal, logs to the Google Sheet).
+// Backup: a Netlify Forms copy (Netlify → Forms → "client-quote"), so no lead
+// is lost even if email or the sheet is misconfigured.
 
 async function submitLead({ answers, contact, quote }) {
+  backupToNetlifyForms({ answers, contact, quote }).catch(() => {})
+  const res = await fetch('/.netlify/functions/send-proposal', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answers, contact }),
+  })
+  if (!res.ok) throw new Error(`send-proposal failed: ${res.status}`)
+  return res.json()
+}
+
+async function backupToNetlifyForms({ answers, contact, quote }) {
   const pick = quote?.pick
   const fields = {
     'form-name': 'client-quote',
@@ -566,10 +598,9 @@ async function submitLead({ answers, contact, quote }) {
     price_high: pick ? String(pick.high) : '',
     price_exact: pick ? String(pick.exact) : '',
   }
-  const res = await fetch('/', {
+  await fetch('/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(fields).toString(),
   })
-  if (!res.ok) throw new Error(`Lead submit failed: ${res.status}`)
 }

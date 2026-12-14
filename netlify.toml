@@ -19,3 +19,8 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+
+# Serverless functions (proposal email + accept link)
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

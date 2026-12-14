@@ -1,0 +1,173 @@
+// ============================================================================
+// POST /.netlify/functions/send-proposal
+// Body: { answers, contact }  (from src/client/ClientQuoteApp.jsx)
+//
+// 1. Recalculates the quote server-side (never trusts browser prices).
+// 2. Instant-price leads: builds the PDF proposal and emails it to the client,
+//    with a copy to PROPOSAL_NOTIFY. Review leads: emails the client a short
+//    "we'll be in touch" note and alerts PROPOSAL_NOTIFY.
+// 3. Logs the lead to the Google Sheet (if LEADS_WEBHOOK_URL is set).
+// ============================================================================
+
+import { computeClientQuote, upcomingStartMonths } from '../../src/lib/calculate.js'
+import { CLIENT_QUOTE, COMPANY } from '../../src/config/pricing.js'
+import { buildProposalPdf } from '../lib/proposal-pdf.mjs'
+import {
+  acceptUrl, dollars, esc, json, logLead, newLeadId, notifyList, sendEmail,
+} from '../lib/shared.mjs'
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export const handler = async (event) => {
+  if (event.httpMethod !== 'POST') return json(405, { error: 'POST only' })
+
+  let body
+  try { body = JSON.parse(event.body || '{}') } catch { return json(400, { error: 'Bad JSON' }) }
+
+  const contact = pick(body.contact, ['contact_name', 'business_name', 'contact_email', 'contact_phone', 'site_address', 'start_month'])
+  const answers = pick(body.answers, ['facility_type', 'sqft', 'size_range', 'floor_mix', 'restrooms', 'frequency'])
+  answers.add_ons = Array.isArray(body.answers?.add_ons)
+    ? body.answers.add_ons.filter(id => CLIENT_QUOTE.addOns.some(a => a.id === id))
+    : []
+
+  // ---- Validate -------------------------------------------------------------
+  for (const k of ['contact_name', 'business_name', 'contact_email', 'contact_phone', 'site_address']) {
+    if (!String(contact[k] || '').trim()) return json(400, { error: `Missing ${k}` })
+  }
+  if (!EMAIL_RE.test(contact.contact_email)) return json(400, { error: 'Bad email' })
+  if (!CLIENT_QUOTE.facilityTypes.some(t => t.id === answers.facility_type)) return json(400, { error: 'Bad facility type' })
+
+  // ---- Recalculate ------------------------------------------------------------
+  const quote = computeClientQuote(answers)
+  const leadId = newLeadId()
+  const startMonthLabel = upcomingStartMonths(12).find(m => m.value === contact.start_month)?.label || ''
+  const addOnLabels = answers.add_ons.map(id => CLIENT_QUOTE.addOns.find(a => a.id === id)?.label).join(', ')
+
+  let clientResult, notifyResult
+  try {
+    if (quote.needsReview) {
+      clientResult = await sendEmail({
+        to: contact.contact_email,
+        replyTo: COMPANY.email,
+        subject: `We received your cleaning quote request — ${COMPANY.shortName}`,
+        html: reviewClientHtml({ contact }),
+        text: `Hi ${contact.contact_name}, thanks for your request. Spaces like yours are priced individually, so we'll reach out within one business day with your quote. Questions? Call ${COMPANY.phone}.`,
+      })
+    } else {
+      const link = acceptUrl(leadId)
+      const pdfBytes = await buildProposalPdf({ leadId, contact, answers, quote, acceptLink: link, startMonthLabel })
+      clientResult = await sendEmail({
+        to: contact.contact_email,
+        replyTo: COMPANY.email,
+        subject: `Your cleaning proposal from ${COMPANY.shortName}: ${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/month`,
+        html: proposalClientHtml({ contact, quote, link }),
+        text: `Hi ${contact.contact_name}, your estimated monthly price is ${dollars(quote.pick.low)}–${dollars(quote.pick.high)} (${quote.pick.label}). Your proposal is attached. Accept and start onboarding: ${link}`,
+        attachments: [{ filename: `Premier-Janitorial-Proposal-${leadId}.pdf`, content: Buffer.from(pdfBytes).toString('base64') }],
+      })
+    }
+
+    notifyResult = await sendEmail({
+      to: notifyList(),
+      subject: `${quote.needsReview ? 'REVIEW' : 'New quote'}: ${contact.business_name} — ${quote.needsReview ? quote.reviewReason : `${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/mo`}`,
+      html: notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel }),
+      text: `${leadId} ${contact.business_name} ${contact.contact_email} ${contact.contact_phone}`,
+    })
+  } catch (err) {
+    console.error('Email failed', err)
+    await logLead(row({ leadId, contact, answers, quote, addOnLabels, status: 'Email failed' }))
+    return json(502, { error: 'Email failed' })
+  }
+
+  const log = await logLead(row({
+    leadId, contact, answers, quote, addOnLabels,
+    status: quote.needsReview ? 'Needs review' : 'Quoted',
+  }))
+
+  return json(200, {
+    ok: true,
+    leadId,
+    needsReview: quote.needsReview,
+    emailed: clientResult.sent,
+    notified: notifyResult.sent,
+    logged: log.logged,
+  })
+}
+
+// ---------------------------------------------------------------------------
+
+function pick(obj, keys) {
+  const out = {}
+  for (const k of keys) out[k] = typeof obj?.[k] === 'string' ? obj[k].trim().slice(0, 300) : obj?.[k] ?? ''
+  return out
+}
+
+function row({ leadId, contact, answers, quote, addOnLabels, status }) {
+  return {
+    action: 'quote',
+    id: leadId,
+    status,
+    business_name: contact.business_name,
+    contact_name: contact.contact_name,
+    contact_email: contact.contact_email,
+    contact_phone: contact.contact_phone,
+    site_address: contact.site_address,
+    start_month: contact.start_month,
+    facility_type: answers.facility_type,
+    sqft: quote.sqftUsed ?? answers.sqft,
+    sqft_is_estimate: quote.sqftIsEstimate ? 'yes' : 'no',
+    floor_mix: answers.floor_mix,
+    restrooms: answers.restrooms,
+    frequency: quote.frequencyId ?? answers.frequency,
+    add_ons: addOnLabels,
+    price_low: quote.pick?.low ?? '',
+    price_high: quote.pick?.high ?? '',
+    price_exact: quote.pick?.exact ?? '',
+    review_reason: quote.reviewReason ?? '',
+  }
+}
+
+const shell = (inner) => `<!doctype html><html><body style="margin:0;background:#F4F1EC;font-family:Helvetica,Arial,sans-serif;color:#0A1628">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#F4F1EC;padding:24px 0"><tr><td align="center">
+<table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#fff;border-radius:12px;overflow:hidden">
+<tr><td style="background:#0A1628;padding:22px 28px"><div style="font-family:Georgia,serif;font-size:20px;color:#fff;font-weight:bold">Premier Janitorial</div>
+<div style="font-size:11px;letter-spacing:2px;color:#C8A671;margin-top:4px">COMMERCIAL CLEANING · ${esc(COMPANY.city.toUpperCase())}</div></td></tr>
+<tr><td style="padding:28px">${inner}</td></tr>
+<tr><td style="padding:16px 28px;border-top:1px solid #DDE5EE;font-size:12px;color:#506C90">${esc(COMPANY.name)} · ${esc(COMPANY.phone)} · ${esc(COMPANY.website)}</td></tr>
+</table></td></tr></table></body></html>`
+
+function proposalClientHtml({ contact, quote, link }) {
+  return shell(`
+<p style="font-size:15px;margin:0 0 16px">Hi ${esc(contact.contact_name)},</p>
+<p style="font-size:15px;line-height:1.5;margin:0 0 20px">Thanks for requesting a quote for ${esc(contact.business_name)}. Your proposal is attached.</p>
+<div style="background:#F4F1EC;border-left:4px solid #C8A671;padding:18px 20px;margin:0 0 20px">
+<div style="font-size:11px;letter-spacing:1.5px;color:#506C90;font-weight:bold">ESTIMATED MONTHLY PRICE</div>
+<div style="font-family:Georgia,serif;font-size:28px;font-weight:bold;margin:6px 0">${dollars(quote.pick.low)} – ${dollars(quote.pick.high)}</div>
+<div style="font-size:13px;color:#324A6E">${esc(quote.pick.label)} · price locked within ±${Math.round(CLIENT_QUOTE.lockPercent * 100)}% pending your video walkthrough</div></div>
+<p style="text-align:center;margin:28px 0"><a href="${esc(link)}" style="background:#0A1628;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:bold;font-size:15px;display:inline-block">Accept &amp; start onboarding</a></p>
+<p style="font-size:14px;line-height:1.5;color:#324A6E;margin:0">Next, you'll record a quick 2–4 minute video walkthrough on your phone. No site visit, no sales pitch.<br><br>Have a question? Just reply to this email or call ${esc(COMPANY.phone)}.</p>`)
+}
+
+function reviewClientHtml({ contact }) {
+  return shell(`
+<p style="font-size:15px;margin:0 0 16px">Hi ${esc(contact.contact_name)},</p>
+<p style="font-size:15px;line-height:1.5;margin:0">Thanks for your request for ${esc(contact.business_name)}. Spaces like yours are priced individually, so we'll reach out within one business day with your quote.<br><br>Questions? Reply to this email or call ${esc(COMPANY.phone)}.</p>`)
+}
+
+function notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel }) {
+  const r = (k, v) => `<tr><td style="padding:4px 12px 4px 0;color:#506C90;font-size:13px">${k}</td><td style="font-size:13px">${esc(v)}</td></tr>`
+  return shell(`
+<div style="font-size:18px;font-weight:bold;margin:0 0 12px">${quote.needsReview ? 'Needs review' : 'New instant quote'} — ${esc(contact.business_name)}</div>
+<table cellpadding="0" cellspacing="0">
+${r('Lead', leadId)}
+${quote.needsReview ? r('Why review', quote.reviewReason) : r('Range', `${dollars(quote.pick.low)} – ${dollars(quote.pick.high)} / mo (exact ${dollars(quote.pick.exact)})`)}
+${r('Contact', `${contact.contact_name} · ${contact.contact_email} · ${contact.contact_phone}`)}
+${r('Address', contact.site_address)}
+${r('Facility', answers.facility_type)}
+${r('Sq ft', `${quote.sqftUsed ?? answers.sqft ?? answers.size_range}${quote.sqftIsEstimate ? ' (estimate)' : ''}`)}
+${r('Floors', answers.floor_mix)}
+${r('Restrooms', answers.restrooms)}
+${r('Frequency', quote.frequencyId ?? answers.frequency)}
+${r('Add-ons', addOnLabels || 'none')}
+${r('Start month', startMonthLabel || 'no preference')}
+</table>`)
+}

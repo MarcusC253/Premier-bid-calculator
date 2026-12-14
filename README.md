@@ -291,6 +291,35 @@ The Consultant view at `/` is unchanged.
 - **Same engine:** answers are translated into the normal `computeBid()` inputs — no separate pricing math.
 - **Settings:** `CLIENT_QUOTE` at the bottom of `src/config/pricing.js` (lock %, floor splits, bins per sq ft, size ranges, $465 monthly minimum, which facility types/add-ons go to review).
 - **Goes to review instead of an instant price:** "Something else" facility type, over 20,000 sq ft, or post-construction cleanup.
-- **Lead capture:** Netlify Forms, form name `client-quote` (Netlify → Forms). Turn on form detection in the Netlify site settings if submissions don't appear. Phase 2 replaces this with an emailed PDF proposal and a lead log.
+- **Lead capture:** see Phase 2 below. A backup copy of every lead also goes to Netlify Forms (`client-quote`).
 
 **Test locally:** `npm run dev`, then open `http://localhost:5173/quote`.
+
+### Phase 2 — emailed PDF proposal + lead log
+
+When a client taps **Send me my proposal**, `netlify/functions/send-proposal.mjs`:
+
+1. Recalculates the quote on the server (browser prices are never trusted).
+2. Builds a branded PDF proposal (`netlify/lib/proposal-pdf.mjs`) and emails it to the client through Resend, with an **Accept & start onboarding** button.
+3. Emails a summary to `PROPOSAL_NOTIFY`.
+4. Adds a row to the Google Sheet lead log.
+
+Quotes that need review (post-construction, over 20,000 sq ft, "Something else") get a short "we'll reach out" email instead, and you get a REVIEW alert.
+
+**Accept & start onboarding** hits `netlify/functions/accept-proposal.mjs`, which checks the signed link, marks the row **Accepted** in the sheet, emails you, and shows the client the thank-you page at `/quote/accepted`.
+
+**Environment variables** (Netlify → Site configuration → Environment variables):
+
+| Variable | Required | What it is |
+| --- | --- | --- |
+| `RESEND_API_KEY` | Yes | Resend API key with sending access. Without it, nothing is emailed. |
+| `ACCEPT_SECRET` | Yes | Any long random string. Signs the accept links. |
+| `LEADS_WEBHOOK_URL` | For the sheet | Web app URL from `integrations/google-sheets-lead-log.gs`. |
+| `LEADS_WEBHOOK_SECRET` | For the sheet | Same phrase as `SECRET` in that script. |
+| `PUBLIC_SITE_URL` | At launch | `https://bid.premierjanservices.com`, so accept links use the real domain. |
+| `PROPOSAL_FROM` | No | Default `Premier Janitorial <proposals@premierjanservices.com>`. Domain must be verified in Resend. |
+| `PROPOSAL_NOTIFY` | No | Comma list that gets every quote. Default `email@premierjanservices.com,marcuscrockett2000@gmail.com`. |
+
+**Lead log setup:** follow the steps at the top of `integrations/google-sheets-lead-log.gs`.
+
+**Test locally:** `npx netlify dev`, then open `http://localhost:8888/quote`. Without `RESEND_API_KEY` the function runs but sends nothing.

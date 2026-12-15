@@ -53,7 +53,9 @@ export const handler = async (event) => {
     return await stepLead(ctx)
   } catch (err) {
     console.error('send-proposal failed', err)
-    return json(502, { error: 'Send failed' })
+    // Say why (e.g. "Resend 403: domain is not verified") so a failed test
+    // can be diagnosed from the browser's network tab, not only the logs.
+    return json(502, { error: 'Send failed', detail: String(err?.message || err).slice(0, 300) })
   }
 }
 
@@ -78,7 +80,7 @@ async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel 
     }))
   }
 
-  await safe('owner alert', () => sendEmail({
+  const alert = await safe('owner alert', () => sendEmail({
     to: notifyList(),
     subject: quote.needsReview
       ? `REVIEW: ${contact.business_name} — ${quote.reviewReason}`
@@ -87,7 +89,12 @@ async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel 
     text: `${leadId} ${contact.business_name} ${contact.contact_email} ${contact.contact_phone}`,
   }))
 
-  return json(200, { ok: true, leadId, token: signLead(leadId), needsReview: quote.needsReview })
+  if (alert && !alert.sent) console.error('owner alert not sent:', alert.reason)
+
+  return json(200, {
+    ok: true, leadId, token: signLead(leadId), needsReview: quote.needsReview,
+    alerted: Boolean(alert?.sent), // false = owner alert email failed; see function log
+  })
 }
 
 // ---- Step 2: email the proposal for the option they picked -------------------
@@ -118,6 +125,12 @@ async function stepProposal(body, { contact, answers, quote, addOnLabels, startM
     text: `Hi ${contact.contact_name}, your estimated monthly price is ${dollars(quote.pick.low)}–${dollars(quote.pick.high)} (${quote.pick.label}). Your proposal is attached. Accept and start onboarding: ${link}`,
     attachments: [{ filename: `Premier-Janitorial-Proposal-${leadId}.pdf`, content: Buffer.from(pdfBytes).toString('base64') }],
   })
+
+  if (!sent.sent) {
+    // No email provider configured: tell the browser instead of pretending.
+    console.error('proposal not sent:', sent.reason)
+    return json(502, { error: 'Send failed', detail: sent.reason })
+  }
 
   await logLead(row({ action: 'update', leadId, contact, answers, quote, addOnLabels, status: 'Quoted' }))
   return json(200, { ok: true, leadId, needsReview: false, emailed: sent.sent })

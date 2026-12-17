@@ -39,8 +39,8 @@ export const HARD_FLOOR_RATE = 2000
 
 // Facility type display labels (used in the UI)
 export const FACILITY_TYPES = [
-  { id: 'open_office',    label: 'Office (open carpet)', blurb: 'Cubicles or open-plan, mostly carpet' },
-  { id: 'mixed_office',   label: 'Office (mixed)',       blurb: 'Mix of carpet, hard floor, private offices' },
+  { id: 'open_office',    label: 'Office (open plan)',   blurb: 'Cubicles and open work areas' },
+  { id: 'mixed_office',   label: 'Office (private offices)', blurb: 'Mostly separate offices and rooms' },
   { id: 'medical_dental', label: 'Medical or Dental',    blurb: 'Exam rooms, lobbies, sanitization-heavy' },
   { id: 'warehouse',      label: 'Warehouse',            blurb: 'Open production or storage areas' },
   { id: 'retail',         label: 'Retail',               blurb: 'Showroom or storefront' },

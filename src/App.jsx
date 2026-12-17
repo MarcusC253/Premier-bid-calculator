@@ -249,7 +249,7 @@ export default function App() {
               </div>
             </div>
           ) : (
-            <ProposalPreview proposal={proposal} recurring={recurring} setRecurring={setRecurring}
+            <ProposalPreview proposal={proposal} formState={{ kind, contact, schedule, facility, areas, customNotes, recurring, oneTime }} recurring={recurring} setRecurring={setRecurring}
               onRestart={handleRestart} onBack={handleBack} />
           )}
         </div>

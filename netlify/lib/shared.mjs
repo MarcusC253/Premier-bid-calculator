@@ -10,6 +10,10 @@
 //   PROPOSAL_FROM       optional — default "Premier Janitorial <proposals@premierjanservices.com>"
 //   PROPOSAL_NOTIFY     optional — comma list that gets a copy of every quote
 //                       default "email@premierjanservices.com,marcuscrockett2000@gmail.com"
+//   STAFF_PASSCODE      required for the staff Send button (any phrase staff type once per device)
+//   GHL_API_KEY         GoHighLevel private integration key (contacts + opportunities)
+//   GHL_LOCATION_ID     optional, defaults to the Premier sub-account
+//   STAFF_PROPOSAL_FROM / STAFF_PROPOSAL_REPLY_TO  optional overrides for staff proposals
 // Netlify sets URL / DEPLOY_PRIME_URL automatically.
 // ============================================================================
 
@@ -60,16 +64,17 @@ export function acceptUrl(id) {
 }
 
 /** Send one email through Resend. Returns { sent:false } when no API key. */
-export async function sendEmail({ to, cc, subject, html, text, attachments, replyTo }) {
+export async function sendEmail({ to, cc, bcc, subject, html, text, attachments, replyTo, from }) {
   const key = env('RESEND_API_KEY')
   if (!key) return { sent: false, reason: 'RESEND_API_KEY not set' }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: fromAddress(),
+      from: from || fromAddress(),
       to: Array.isArray(to) ? to : [to],
       ...(cc?.length ? { cc } : {}),
+      ...(bcc?.length ? { bcc } : {}),
       ...(replyTo ? { reply_to: replyTo } : {}),
       subject,
       html,

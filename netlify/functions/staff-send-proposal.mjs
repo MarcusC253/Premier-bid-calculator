@@ -42,7 +42,7 @@ export const handler = async (event) => {
       replyTo: env('STAFF_PROPOSAL_REPLY_TO', 'joinus@mg.premierjanservices.com'), // GHL inbound address: replies land in Conversations and stop follow-ups
       to: proposal.client.email,
       bcc: notifyList(),
-      subject: `Your cleaning proposal from ${CO.displayName}`,
+      subject: `Cleaning proposal for ${proposal.client.business} from ${CO.displayName}`,
       html: emailHtml({ proposal, link }),
       text: `Hi ${proposal.client.contact || 'there'}, your proposal for ${proposal.client.business} is attached. Review and sign: ${link} Questions? Reply to this email or call ${CO.phone}.`,
       attachments: [{ filename: `Premier-Proposal-${id}.pdf`, content: Buffer.from(pdf).toString('base64') }],

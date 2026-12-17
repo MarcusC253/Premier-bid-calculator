@@ -19,7 +19,7 @@ export default function SignPage() {
   useEffect(() => {
     fetch(api).then(async (r) => {
       const d = await r.json().catch(() => ({}))
-      r.ok ? setInfo(d) : setErr(d.error || 'This link is not valid')
+      r.ok ? setInfo(d) : setErr(d.error || 'Could not load the proposal right now')
     }).catch(() => setErr('Could not load the proposal'))
   }, [api])
 

@@ -5,7 +5,9 @@ import crypto from 'node:crypto'
 
 export function store(event) {
   connectLambda(event)
-  return getStore({ name: 'staff-proposals', consistency: 'strong' })
+  // Default (eventual) consistency: strong reads need an uncachedEdgeURL that
+  // Lambda-style functions don't get. A new proposal can take up to ~60s to be readable.
+  return getStore({ name: 'staff-proposals' })
 }
 
 export function newProposalId() {

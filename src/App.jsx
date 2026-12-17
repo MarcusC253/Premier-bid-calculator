@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react'
 import Wordmark from './components/Wordmark'
 import ProgressBar from './components/ProgressBar'
+import StepJobType from './components/StepJobType'
 import StepContact from './components/StepContact'
-import StepAgreement from './components/StepAgreement'
+import StepSchedule from './components/StepSchedule'
 import StepFacilityType from './components/StepFacilityType'
 import StepSquareFootage from './components/StepSquareFootage'
 import StepRestroomsWaste from './components/StepRestroomsWaste'
@@ -10,15 +11,17 @@ import StepAreas from './components/StepAreas'
 import StepCondition from './components/StepCondition'
 import StepFrequency from './components/StepFrequency'
 import StepCustomNotes from './components/StepCustomNotes'
-import ResultsScreen from './components/ResultsScreen'
-import { computeBid, todayISO } from './lib/calculate'
+import StepOneTimeJob from './components/StepOneTimeJob'
+import StepOneTimeScope from './components/StepOneTimeScope'
+import ProposalPreview from './components/ProposalPreview'
+import { buildProposal } from './lib/proposal'
 import { COMPANY, FACILITY_AREAS } from './config/pricing'
 
-const TOTAL_STEPS = 9
-
-// =============================================================================
-// Initial state — single source of truth and the JSON shape we'll send to GHL.
-// =============================================================================
+// Steps per job type. Both end on the proposal preview.
+const STEPS = {
+  recurring: ['job', 'contact', 'schedule', 'facility', 'sqft', 'restrooms', 'areas', 'condition', 'frequency', 'notes'],
+  one_time: ['job', 'contact', 'onetime', 'onetime_scope', 'notes'],
+}
 
 const initialContact = {
   business_name: '',
@@ -28,11 +31,7 @@ const initialContact = {
   contact_phone: '',
 }
 
-const initialAgreement = {
-  agreement_date: todayISO(),
-  service_start_date: '',
-  service_days_hours: '',
-}
+const initialSchedule = { start_date: '', service_days: '' }
 
 const initialFacility = {
   facility_type: '',
@@ -45,6 +44,9 @@ const initialFacility = {
   frequency: '',
 }
 
+const initialRecurring = { priceOverride: '', suppliesOffered: false, suppliesPrice: '' }
+const initialOneTime = { title: '', siteDescription: '', crew: 2, hours: '', extras: [], scope: { deep_clean: true } }
+
 // One entry per area defined in pricing.js, all unchecked by default.
 const initialAreas = FACILITY_AREAS.reduce((acc, area) => {
   acc[area.id] = { selected: false, quantity: 0 }
@@ -52,34 +54,31 @@ const initialAreas = FACILITY_AREAS.reduce((acc, area) => {
 }, {})
 
 export default function App() {
-  const [step, setStep] = useState(1)
+  const [kind, setKind] = useState('')
+  const [stepIdx, setStepIdx] = useState(0)
   const [contact, setContact] = useState(initialContact)
-  const [agreement, setAgreement] = useState(initialAgreement)
+  const [schedule, setSchedule] = useState(initialSchedule)
   const [facility, setFacility] = useState(initialFacility)
   const [areas, setAreas] = useState(initialAreas)
+  const [recurring, setRecurring] = useState(initialRecurring)
+  const [oneTime, setOneTime] = useState(initialOneTime)
   const [customNotes, setCustomNotes] = useState('')
   const [errors, setErrors] = useState({})
   const [showResults, setShowResults] = useState(false)
 
-  const bid = useMemo(() => {
-    if (!showResults) return null
-    return computeBid({
-      contact,
-      agreement,
-      facility,
-      areas,
-      custom_notes: customNotes,
-    })
-  }, [showResults, contact, agreement, facility, areas, customNotes])
+  const steps = STEPS[kind] || ['job']
+  const step = steps[stepIdx]
+  const totalSteps = kind ? steps.length : STEPS.recurring.length
 
-  // ---------------------------------------------------------------------------
-  // Validation — by step number. Mirrors v1's pattern; only required fields
-  // block progression. Custom notes step is optional.
-  // ---------------------------------------------------------------------------
+  const proposal = useMemo(() => {
+    if (!showResults) return null
+    return buildProposal({ kind, contact, schedule, facility, areas, customNotes, recurring, oneTime })
+  }, [showResults, kind, contact, schedule, facility, areas, customNotes, recurring, oneTime])
+
   function validateStep(s) {
     const e = {}
-
-    if (s === 1) {
+    if (s === 'job' && !kind) e.job = 'Pick a job type'
+    if (s === 'contact') {
       if (!contact.business_name?.trim()) e.business_name = 'Required'
       if (!contact.contact_name?.trim()) e.contact_name = 'Required'
       if (!contact.site_address?.trim()) e.site_address = 'Required'
@@ -90,113 +89,101 @@ export default function App() {
       }
       if (!contact.contact_phone?.trim()) e.contact_phone = 'Required'
     }
-
-    if (s === 2) {
-      if (!agreement.agreement_date) e.agreement_date = 'Required'
-      if (!agreement.service_start_date) e.service_start_date = 'Required'
-      if (!agreement.service_days_hours?.trim()) e.service_days_hours = 'Required'
+    if (s === 'schedule') {
+      if (!schedule.service_days?.trim()) e.service_days = 'Required'
+      if (recurring.suppliesOffered && !(Number(recurring.suppliesPrice) > 0)) e.suppliesPrice = 'Enter the monthly price'
     }
-
-    if (s === 3) {
-      if (!facility.facility_type) e.facility_type = 'Pick a facility type'
-    }
-
-    if (s === 4) {
+    if (s === 'facility' && !facility.facility_type) e.facility_type = 'Pick a facility type'
+    if (s === 'sqft') {
       const c = Number(facility.sqft_carpet) || 0
       const h = Number(facility.sqft_hard_floor) || 0
-      if (c <= 0 && h <= 0) {
-        e.sqft_carpet = 'Enter at least one floor area'
-      }
+      if (c <= 0 && h <= 0) e.sqft_carpet = 'Enter at least one floor area'
     }
-
-    // Step 5 (Restrooms & Waste) — no required fields; zeros are valid.
-    // Step 6 (Areas) — no required fields, but warn if nothing checked.
-    if (s === 6) {
-      const anyChecked = Object.values(areas).some((a) => a.selected)
-      if (!anyChecked) {
-        e.areas = 'Check at least one area for the Scope of Work'
-      }
+    if (s === 'areas' && !Object.values(areas).some((a) => a.selected)) {
+      e.areas = 'Check at least one area for the Scope of Work'
     }
-
-    if (s === 7) {
-      if (!facility.condition) e.condition = 'Pick a condition'
+    if (s === 'condition' && !facility.condition) e.condition = 'Pick a condition'
+    if (s === 'frequency' && !facility.frequency) e.frequency = 'Pick a frequency'
+    if (s === 'onetime') {
+      if (!oneTime.title?.trim()) e.title = 'Required'
+      if (!(Number(oneTime.crew) > 0)) e.crew = 'Required'
+      if (!(Number(oneTime.hours) > 0)) e.hours = 'Required'
     }
-
-    if (s === 8) {
-      if (!facility.frequency) e.frequency = 'Pick a frequency'
+    if (s === 'onetime_scope' && !Object.values(oneTime.scope || {}).some(Boolean)) {
+      e.scope = 'Check at least one block'
     }
-
-    // Step 9 (Custom Notes) — optional, no validation.
-
     setErrors(e)
     return Object.keys(e).length === 0
   }
 
   function handleNext() {
     if (!validateStep(step)) return
-    if (step < TOTAL_STEPS) {
-      setStep(step + 1)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (stepIdx < steps.length - 1) {
+      setStepIdx(stepIdx + 1)
     } else {
       setShowResults(true)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
     }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function handleBack() {
     if (showResults) {
       setShowResults(false)
-      setStep(TOTAL_STEPS)
+      setStepIdx(steps.length - 1)
       return
     }
-    if (step > 1) setStep(step - 1)
+    if (stepIdx > 0) setStepIdx(stepIdx - 1)
     setErrors({})
   }
 
   function handleRestart() {
+    setKind('')
     setContact(initialContact)
-    setAgreement(initialAgreement)
+    setSchedule(initialSchedule)
     setFacility(initialFacility)
     setAreas(initialAreas)
+    setRecurring(initialRecurring)
+    setOneTime(initialOneTime)
     setCustomNotes('')
-    setStep(1)
+    setStepIdx(0)
     setShowResults(false)
     setErrors({})
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function handlePrint() {
-    window.print()
-  }
-
   function renderStep() {
     switch (step) {
-      case 1:
+      case 'job':
+        return <StepJobType kind={kind} setKind={setKind} />
+      case 'contact':
         return <StepContact contact={contact} setContact={setContact} errors={errors} />
-      case 2:
-        return <StepAgreement agreement={agreement} setAgreement={setAgreement} errors={errors} />
-      case 3:
+      case 'schedule':
+        return <StepSchedule schedule={schedule} setSchedule={setSchedule} recurring={recurring} setRecurring={setRecurring} errors={errors} />
+      case 'facility':
         return <StepFacilityType facility={facility} setFacility={setFacility} />
-      case 4:
+      case 'sqft':
         return <StepSquareFootage facility={facility} setFacility={setFacility} errors={errors} />
-      case 5:
+      case 'restrooms':
         return <StepRestroomsWaste facility={facility} setFacility={setFacility} />
-      case 6:
+      case 'areas':
         return <StepAreas areas={areas} setAreas={setAreas} facility={facility} setFacility={setFacility} />
-      case 7:
+      case 'condition':
         return <StepCondition facility={facility} setFacility={setFacility} />
-      case 8:
+      case 'frequency':
         return <StepFrequency facility={facility} setFacility={setFacility} />
-      case 9:
+      case 'onetime':
+        return <StepOneTimeJob oneTime={oneTime} setOneTime={setOneTime} schedule={schedule} setSchedule={setSchedule} errors={errors} />
+      case 'onetime_scope':
+        return <StepOneTimeScope oneTime={oneTime} setOneTime={setOneTime} errors={errors} />
+      case 'notes':
         return <StepCustomNotes customNotes={customNotes} setCustomNotes={setCustomNotes} />
       default:
         return null
     }
   }
 
-  // The first error message worth surfacing under the form (in addition to
-  // per-field inline errors). Order roughly matches step display.
   const stepErrorMessage =
+    errors.job ||
     errors.facility_type ||
     errors.condition ||
     errors.frequency ||
@@ -223,7 +210,7 @@ export default function App() {
         <div className="max-w-2xl mx-auto">
           {!showResults && (
             <div className="mb-5 no-print">
-              <ProgressBar current={step} total={TOTAL_STEPS} />
+              <ProgressBar current={stepIdx + 1} total={totalSteps} />
             </div>
           )}
 
@@ -242,7 +229,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleBack}
-                  disabled={step === 1}
+                  disabled={stepIdx === 0}
                   className="px-5 py-2.5 text-sm font-medium text-navy-500 hover:text-ink
                              disabled:text-navy-200 disabled:cursor-not-allowed transition-colors"
                 >
@@ -255,24 +242,14 @@ export default function App() {
                              hover:bg-navy-700 transition-colors shadow-card
                              flex items-center gap-2"
                 >
-                  {step === TOTAL_STEPS ? 'Generate Agreement' : 'Next'}
+                  {kind && stepIdx === steps.length - 1 ? 'Preview proposal' : 'Next'}
                   <span aria-hidden="true">→</span>
                 </button>
               </div>
             </div>
           ) : (
-            <>
-              <ResultsScreen bid={bid} onRestart={handleRestart} onPrint={handlePrint} />
-              <div className="mt-4 no-print">
-                <button
-                  type="button"
-                  onClick={handleBack}
-                  className="text-sm text-navy-400 hover:text-ink transition-colors"
-                >
-                  ← Edit inputs
-                </button>
-              </div>
-            </>
+            <ProposalPreview proposal={proposal} recurring={recurring} setRecurring={setRecurring}
+              onRestart={handleRestart} onBack={handleBack} />
           )}
         </div>
       </main>

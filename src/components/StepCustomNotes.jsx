@@ -26,7 +26,7 @@ export default function StepCustomNotes({ customNotes, setCustomNotes }) {
 
       <div className="rounded-lg bg-navy-50 border border-navy-100 px-4 py-3">
         <p className="text-xs text-navy-500 leading-relaxed">
-          <span className="font-medium text-ink">Note:</span> these notes appear in a "Custom Scope Addendum" section on the agreement and are part of the binding contract. Each line becomes its own paragraph.
+          <span className="font-medium text-ink">Note:</span> each line prints as a bullet in a "Site notes" section of the proposal.
         </p>
       </div>
     </div>

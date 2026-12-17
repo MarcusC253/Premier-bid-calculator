@@ -72,10 +72,9 @@ export const COMPANY = {
   shortName: 'Premier Janitorial',
   city: 'Tacoma, WA',
   phone: '(253) 245-1534',
-  email: 'marcus@premierjanservices.com',
+  email: 'joinus@premierjanservices.com',
   website: 'www.premierjanservices.com',
-  ownerName: 'Marcus Crockett',
-  ownerTitle: 'Owner',
+  ownerName: 'Marcus C.',
 }
 
 // ============================================================================
@@ -197,46 +196,15 @@ export const FACILITY_AREAS = [
 ]
 
 // ============================================================================
-// v2 ADDITIONS — Service Agreement boilerplate
-// ============================================================================
-// Centralized so the legal language can be edited in one place. Term 4 has a
-// {serviceDaysHours} template variable — see ResultsScreen for substitution.
+// Insurance wording for the client self-serve quote PDF.
+// Staff proposal wording and terms live in src/config/proposal.js.
 // ============================================================================
 
 export const AGREEMENT = {
-  contractTermLabel: '12 Months (auto-renewing)',
-
   insuranceText:
     'Premier Janitorial Services LLC maintains $2,000,000 general liability ' +
-    'coverage and a $50,000 janitorial bond. Higher insurance limits may be ' +
-    'accommodated upon written client request. Certificates of insurance are ' +
+    'coverage and a $50,000 janitorial bond. Certificates of insurance are ' +
     'available upon request.',
-
-  qualityControlText:
-    "We conduct regular on-site evaluations to ensure our clients' " +
-    'satisfaction. Our supervisors complete a quality control checklist after ' +
-    'each clean on new accounts and on a scheduled basis for all existing ' +
-    'accounts. Any issues identified are resolved within 24 hours of discovery.',
-
-  // Term 4 inserts {serviceDaysHours}; everything else is static.
-  terms: [
-    'This is a rolling 12-month contract. The contract will automatically renew for additional 12-month periods unless terminated by either party in accordance with the terms of this agreement.',
-    'The client may only terminate this contract due to poor service by Premier Janitorial Services LLC. The client must provide written notice of their dissatisfaction and give Premier Janitorial Services LLC a reasonable opportunity to remedy the issue before termination is initiated.',
-    'Every 12 months, the contract will have a 3% cost of living increase. The new rate will be effective on the anniversary of the contract start date. Client will be notified in writing 30 days in advance.',
-    'Days and hours of service: {serviceDaysHours}.',
-    'All payments are due on the 3rd of each month. Premier Janitorial Services LLC will provide an invoice no later than the 25th of the prior month.',
-    'If payment is not received by the 5th of the month, a late fee of $20.00 will be added for each additional day the payment is overdue.',
-    'If the client cancels service for any reason other than documented poor performance by Premier Janitorial Services LLC, the client will pay a cancellation fee equal to 2.5 times the monthly service charge.',
-    'The client will have a 60-day grace period at the beginning of the contract to ensure satisfaction with the cleaning service.',
-    'If the client is not satisfied with the cleaning service within the first 60 days, they must provide at least 30 days written notice to exit the contract without cancellation penalty.',
-    'If the client cancels service with an outstanding balance, Premier Janitorial Services LLC reserves the right to pursue collections for the balance owed, including any additional fees incurred during the collection process.',
-    "Premier Janitorial Services LLC will notify the client within 2 hours of any key loss, property damage, or security incident at the client's facility.",
-    'This agreement shall be governed by the laws of the State of Washington.',
-  ],
-
-  additionalServicesText:
-    'Floor stripping & waxing, carpet cleaning, electrostatic disinfection ' +
-    'spray, window washing, and post-construction cleanup.',
 }
 
 // ============================================================================

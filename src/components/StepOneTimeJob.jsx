@@ -1,5 +1,4 @@
 import { Field, TextInput, DateInput, NumberInput } from './Inputs'
-import { ONE_TIME_RULES } from '../config/proposal'
 import { oneTimeLabor } from '../lib/proposal'
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
@@ -16,7 +15,7 @@ export default function StepOneTimeJob({ oneTime, setOneTime, schedule, setSched
     <div className="space-y-5 animate-fade-up">
       <header className="space-y-1.5">
         <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">One-time job</h2>
-        <p className="text-sm text-navy-500">Labor is crew × hours × ${ONE_TIME_RULES.hourlyRate}/hr. Add any flat-priced extras below.</p>
+        <p className="text-sm text-navy-500">Crew and hours set the labor price. Add any flat-priced extras below.</p>
       </header>
       <div className="space-y-4">
         <Field label="Job name" hint='e.g. "Deep clean" or "Move-out clean"' error={errors?.title}>
@@ -53,7 +52,6 @@ export default function StepOneTimeJob({ oneTime, setOneTime, schedule, setSched
         </div>
         <div className="rounded-lg bg-navy-50 border border-navy-100 px-4 py-3 text-sm">
           Total: <span className="font-semibold text-ink">{money(labor + extrasTotal)}</span>
-          <span className="text-navy-400"> · payable Net 15</span>
         </div>
       </div>
     </div>

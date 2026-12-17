@@ -16,13 +16,13 @@ export default function StepJobType({ kind, setKind }) {
           selected={kind === 'recurring'}
           onClick={() => setKind('recurring')}
           label="Recurring cleaning"
-          blurb="Monthly price from the calculator · month-to-month terms"
+          blurb="Office, medical, retail and more, cleaned on a weekly schedule"
         />
         <ChoiceCard
           selected={kind === 'one_time'}
           onClick={() => setKind('one_time')}
           label="One-time job"
-          blurb="Deep clean, floor scrub, move-out · crew × hours × $95 + extras · Net 15"
+          blurb="Deep clean, floor scrub, move-out"
         />
       </div>
     </div>

@@ -19,7 +19,7 @@ import { COMPANY, FACILITY_AREAS } from './config/pricing'
 
 // Steps per job type. Both end on the proposal preview.
 const STEPS = {
-  recurring: ['job', 'contact', 'schedule', 'facility', 'sqft', 'restrooms', 'areas', 'condition', 'frequency', 'notes'],
+  recurring: ['job', 'contact', 'facility', 'sqft', 'restrooms', 'areas', 'condition', 'frequency', 'schedule', 'notes'],
   one_time: ['job', 'contact', 'onetime', 'onetime_scope', 'notes'],
 }
 
@@ -90,7 +90,8 @@ export default function App() {
       if (!contact.contact_phone?.trim()) e.contact_phone = 'Required'
     }
     if (s === 'schedule') {
-      if (!schedule.service_days?.trim()) e.service_days = 'Required'
+      const d = schedule.service_days?.trim() || ''
+      if (!d || /^[\d\s×x]+$/i.test(d)) e.service_days = 'Type the days and time, e.g. "Wednesday and Friday evenings"'
       if (recurring.suppliesOffered && !(Number(recurring.suppliesPrice) > 0)) e.suppliesPrice = 'Enter the monthly price'
     }
     if (s === 'facility' && !facility.facility_type) e.facility_type = 'Pick a facility type'
@@ -158,7 +159,7 @@ export default function App() {
       case 'contact':
         return <StepContact contact={contact} setContact={setContact} errors={errors} />
       case 'schedule':
-        return <StepSchedule schedule={schedule} setSchedule={setSchedule} recurring={recurring} setRecurring={setRecurring} errors={errors} />
+        return <StepSchedule facility={facility} schedule={schedule} setSchedule={setSchedule} recurring={recurring} setRecurring={setRecurring} errors={errors} />
       case 'facility':
         return <StepFacilityType facility={facility} setFacility={setFacility} />
       case 'sqft':

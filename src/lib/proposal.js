@@ -135,16 +135,13 @@ export function buildProposal(state) {
   }
 }
 
-/** Recurring appliance add-ons: price per occurrence x times per month. */
+/** Recurring appliance add-ons: flat monthly price (cleaned once a month). */
 export function applianceLines(appliances = {}) {
-  return APPLIANCE_ADDONS.filter(a => appliances?.[a.id]?.on).map(a => {
-    const times = Math.max(1, Number(appliances[a.id].perMonth) || 1)
-    return {
-      label: `${a.label}, ${times}x per month ($${a.price} each)`,
-      amount: round2(a.price * times),
-      suffix: ' / month',
-    }
-  })
+  return APPLIANCE_ADDONS.filter(a => appliances?.[a.id]?.on).map(a => ({
+    label: `${a.label}, monthly`,
+    amount: a.price,
+    suffix: ' / month',
+  }))
 }
 
 function todayLocal() {

@@ -162,9 +162,14 @@ export async function buildStaffProposalPdf(p, opts = {}) {
   if (p.optional) row('With optional supplies', `${money(p.optional.withTotal)} / month`, { color: NAVY, size: 9 })
 
   // ---- Terms ------------------------------------------------------------------------
+  // Keep the terms (and the signature lines) together: if they don't all fit
+  // on this page, start them on a fresh page.
+  const termLines = p.terms.map((t) => wrap(clean(t), F.reg, 8.8, W - 2 * M - 16))
+  const termsHeight = 34 + termLines.reduce((h, l) => h + l.length * 11 + 1.5, 0) + 64
+  if (y - termsHeight < M + 24) { footer(); newPage() }
   h2('Terms and conditions')
   p.terms.forEach((t, i) => {
-    const lines = wrap(clean(t), F.reg, 8.8, W - 2 * M - 16)
+    const lines = termLines[i]
     ensure(lines.length * 11 + 2)
     txt(`${i + 1}.`, M, y - 8.8, 8.8, F.bold, NAVY)
     lines.forEach((line) => { txt(line, M + 16, y - 8.8, 8.8); y -= 11 })

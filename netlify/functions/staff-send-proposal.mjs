@@ -35,6 +35,13 @@ export const handler = async (event) => {
 
   const id = newProposalId()
   const link = `${siteUrl(event)}/sign/${id}?t=${signLead(id)}`
+  // Save first: if the record can't be saved, the sign link would be dead, so don't email.
+  const db = store(event)
+  const record = { id, state, proposal, status: 'sent', sentAt: new Date().toISOString(), ghl: null }
+  try { await db.setJSON(id, record) } catch (err) {
+    console.error('save failed', err)
+    return json(500, { error: 'Could not save the proposal, nothing was sent', detail: String(err?.message || err).slice(0, 300) })
+  }
   try {
     const pdf = await buildStaffProposalPdf(proposal)
     const sent = await sendEmail({
@@ -56,8 +63,8 @@ export const handler = async (event) => {
   const dealName = `${proposal.client.business} - ${proposal.kind === 'one_time' ? 'one-time' : 'recurring'}`
   const ghl = await markProposalSent({ client: proposal.client, dealName, value: proposal.total })
 
-  const record = { id, state, proposal, status: 'sent', sentAt: new Date().toISOString(), ghl }
-  try { await store(event).setJSON(id, record) } catch (err) { console.error('save failed', err) }
+  record.ghl = ghl
+  try { await db.setJSON(id, record) } catch (err) { console.error('save (ghl status) failed', err) }
 
   return json(200, { ok: true, id, emailedTo: proposal.client.email, ghl })
 }

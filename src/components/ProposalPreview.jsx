@@ -79,7 +79,7 @@ export default function ProposalPreview({ proposal, formState, recurring, setRec
             Download PDF
           </a>
           <button type="button" onClick={send} disabled={sending || !passcode || result?.ok}
-            className={`px-6 py-3.5 rounded-xl font-medium transition-all shadow-card ${confirming ? 'bg-accent text-ink' : 'bg-ink text-white hover:bg-navy-700'} disabled:bg-navy-100 disabled:text-navy-300 disabled:cursor-not-allowed`}>
+            className={`px-6 py-3.5 rounded-xl font-medium break-all transition-all shadow-card ${confirming ? 'bg-accent text-ink' : 'bg-ink text-white hover:bg-navy-700'} disabled:bg-navy-100 disabled:text-navy-300 disabled:cursor-not-allowed`}>
             {sending ? 'Sending…' : result?.ok ? 'Sent' : confirming ? `Confirm: send to ${proposal.client.email}` : 'Send to client'}
           </button>
         </div>

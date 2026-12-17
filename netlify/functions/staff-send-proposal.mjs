@@ -25,6 +25,7 @@ export const handler = async (event) => {
   let body
   try { body = JSON.parse(event.body || '{}') } catch { return json(400, { error: 'Bad JSON' }) }
 
+  if (!env('STAFF_PASSCODE')) return json(500, { error: 'STAFF_PASSCODE is not set for this deploy in Netlify' })
   if (!passcodeOk(body.passcode)) return json(401, { error: 'Wrong staff passcode' })
 
   const state = body.state || {}
@@ -62,9 +63,9 @@ export const handler = async (event) => {
 }
 
 function passcodeOk(given) {
-  const want = env('STAFF_PASSCODE')
+  const want = String(env('STAFF_PASSCODE') || '').trim()
   if (!want || !given) return false
-  const a = crypto.createHash('sha256').update(String(given)).digest()
+  const a = crypto.createHash('sha256').update(String(given).trim()).digest()
   const b = crypto.createHash('sha256').update(want).digest()
   return crypto.timingSafeEqual(a, b)
 }

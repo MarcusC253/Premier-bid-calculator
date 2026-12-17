@@ -25,13 +25,19 @@ async function ghl(path, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   })
   const text = await res.text()
-  if (!res.ok) throw new Error(`GHL ${method} ${path.split('?')[0]} ${res.status}: ${text.slice(0, 200)}`)
+  if (!res.ok) {
+    const err = new Error(`GHL ${method} ${path.split('?')[0]} ${res.status}: ${text.slice(0, 200)}`)
+    try { err.body = JSON.parse(text) } catch { /* not JSON */ }
+    throw err
+  }
   return text ? JSON.parse(text) : {}
 }
 
-async function findStage(stageName) {
+async function findStage(stageName, preferPipelineId) {
   const { pipelines = [] } = await ghl(`/opportunities/pipelines?locationId=${location()}`)
   const want = stageName.toLowerCase()
+  // Look in the deal's own pipeline first, then the others.
+  pipelines.sort((a, b) => (b.id === preferPipelineId) - (a.id === preferPipelineId))
   for (const p of pipelines) {
     const st = (p.stages || []).find(s => s.name?.trim().toLowerCase() === want)
     if (st) return { pipelineId: p.id, stageId: st.id }
@@ -62,14 +68,23 @@ export async function markProposalSent({ client, dealName, value }) {
     const { pipelineId, stageId } = await findStage('Proposal Sent')
     const { opportunities = [] } = await ghl(`/opportunities/search?location_id=${location()}&contact_id=${contactId}&pipeline_id=${pipelineId}&status=open`)
     let opportunityId = opportunities[0]?.id
-    if (opportunityId) {
-      await ghl(`/opportunities/${opportunityId}`, { method: 'PUT', body: { pipelineStageId: stageId, monetaryValue: value, name: dealName } })
+    const update = { pipelineId, pipelineStageId: stageId, status: 'open', monetaryValue: value, name: dealName }
+    if (!opportunityId) {
+      try {
+        const { opportunity } = await ghl('/opportunities/', {
+          method: 'POST',
+          body: { locationId: location(), contactId, ...update },
+        })
+        opportunityId = opportunity?.id
+      } catch (err) {
+        // GHL allows one deal per contact: reuse the one it points to.
+        const existing = err.body?.meta?.existingId
+        if (err.body?.code !== 'OPPORTUNITY_NO_DUPLICATE' || !existing) throw err
+        opportunityId = existing
+        await ghl(`/opportunities/${opportunityId}`, { method: 'PUT', body: update })
+      }
     } else {
-      const { opportunity } = await ghl('/opportunities/', {
-        method: 'POST',
-        body: { locationId: location(), pipelineId, pipelineStageId: stageId, contactId, name: dealName, status: 'open', monetaryValue: value },
-      })
-      opportunityId = opportunity?.id
+      await ghl(`/opportunities/${opportunityId}`, { method: 'PUT', body: update })
     }
     return { ok: true, contactId, opportunityId }
   } catch (err) {
@@ -83,8 +98,9 @@ export async function markProposalWon({ opportunityId }) {
   if (!env('GHL_API_KEY')) return { ok: false, note: 'GHL_API_KEY not set' }
   if (!opportunityId) return { ok: false, note: 'No GHL deal saved with this proposal' }
   try {
-    const { stageId } = await findStage('Closed Won')
-    await ghl(`/opportunities/${opportunityId}`, { method: 'PUT', body: { pipelineStageId: stageId, status: 'won' } })
+    const { opportunity } = await ghl(`/opportunities/${opportunityId}`)
+    const { pipelineId, stageId: wonStage } = await findStage('Closed Won', opportunity?.pipelineId)
+    await ghl(`/opportunities/${opportunityId}`, { method: 'PUT', body: { pipelineId, pipelineStageId: wonStage, status: 'won' } })
     return { ok: true }
   } catch (err) {
     console.error('GHL sign step failed', err)

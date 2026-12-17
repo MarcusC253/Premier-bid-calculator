@@ -34,7 +34,7 @@ export const handler = async (event) => {
   if (!(proposal.total > 0)) return json(400, { error: 'Proposal total is $0' })
 
   const id = newProposalId()
-  const link = `${siteUrl()}/sign/${id}?t=${signLead(id)}`
+  const link = `${siteUrl(event)}/sign/${id}?t=${signLead(id)}`
   try {
     const pdf = await buildStaffProposalPdf(proposal)
     const sent = await sendEmail({

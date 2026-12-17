@@ -21,9 +21,12 @@ import crypto from 'node:crypto'
 
 export const env = (k, fallback = '') => process.env[k] || fallback
 
-export function siteUrl() {
+export function siteUrl(event) {
   // PUBLIC_SITE_URL wins if set (e.g. https://bid.premierjanservices.com).
-  // Production uses the main site URL; branch/preview deploys use their own URL.
+  // Otherwise use the host the request came in on, so a branch deploy links to
+  // itself (CONTEXT / DEPLOY_PRIME_URL are not reliably set inside functions).
+  const host = event?.headers?.['x-forwarded-host'] || event?.headers?.host
+  if (!env('PUBLIC_SITE_URL') && host && !host.startsWith('localhost')) return `https://${host}`
   const url = env('PUBLIC_SITE_URL') ||
     (env('CONTEXT') === 'production' ? env('URL') : env('DEPLOY_PRIME_URL') || env('URL')) ||
     'http://localhost:8888'

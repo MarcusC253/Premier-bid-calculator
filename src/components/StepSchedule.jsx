@@ -1,7 +1,8 @@
 import { Field, TextInput, DateInput, NumberInput, CheckCard } from './Inputs'
 import { FREQUENCIES } from '../config/pricing'
+import { APPLIANCE_ADDONS } from '../config/proposal'
 
-/** Recurring: start date, service days, optional supplies add-on. */
+/** Recurring: start date, service days, appliance add-ons, optional supplies add-on. */
 export default function StepSchedule({ facility, schedule, setSchedule, recurring, setRecurring, errors }) {
   const upd = (k) => (v) => setSchedule({ ...schedule, [k]: v })
   const freq = FREQUENCIES.find((f) => f.id === facility?.frequency)
@@ -18,6 +19,18 @@ export default function StepSchedule({ facility, schedule, setSchedule, recurrin
         <Field label={`Which days and what time?${freq ? ` (${freq.label})` : ''}`} hint='e.g. "Wednesday and Friday evenings"' error={errors?.service_days}>
           <TextInput value={schedule.service_days} onChange={upd('service_days')} placeholder="Wednesday and Friday evenings" />
         </Field>
+        {APPLIANCE_ADDONS.map((a) => {
+          const cur = recurring.appliances?.[a.id] || {}
+          const setA = (v) => setRecurring({ ...recurring, appliances: { ...(recurring.appliances || {}), [a.id]: { ...cur, ...v } } })
+          return (
+            <CheckCard key={a.id} checked={!!cur.on} onChange={(c) => setA({ on: c, perMonth: cur.perMonth || 1 })}
+              label={`${a.label} ($${a.price} each time)`}>
+              <Field label="Times per month">
+                <NumberInput value={cur.perMonth} onChange={(v) => setA({ perMonth: v })} suffix="× / mo" />
+              </Field>
+            </CheckCard>
+          )
+        })}
         <CheckCard
           checked={!!recurring.suppliesOffered}
           onChange={(c) => setRecurring({ ...recurring, suppliesOffered: c })}

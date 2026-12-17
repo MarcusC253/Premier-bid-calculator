@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { FACILITY_AREAS, FACILITY_TYPES, FREQUENCIES } from '../config/pricing.js'
-import { ONE_TIME_RULES, ONE_TIME_SCOPE, buildTerms } from '../config/proposal.js'
+import { ONE_TIME_RULES, ONE_TIME_SCOPE, buildTerms, APPLIANCE_ADDONS } from '../config/proposal.js'
 import { computeBid, formatLongDate } from './calculate.js'
 
 const FREQ_TAG = { EV: 'EV', M: 'M', Q: 'Q' }
@@ -65,6 +65,7 @@ export function buildProposal(state) {
     for (const x of o.extras || []) {
       if (x.label?.trim() && Number(x.price) > 0) items.push({ label: x.label.trim(), amount: round2(x.price) })
     }
+    for (const a of APPLIANCE_ADDONS) if (o.appliances?.[a.id]) items.push({ label: a.label, amount: a.price })
     const total = round2(items.reduce((s, i) => s + i.amount, 0))
     const scope = ONE_TIME_SCOPE.filter(b => o.scope?.[b.id]).map(b => ({ label: b.label, tasks: b.tasks }))
     return {
@@ -93,7 +94,9 @@ export function buildProposal(state) {
   const facilityLabel = FACILITY_TYPES.find(x => x.id === f.facility_type)?.label || 'Facility'
   const sqft = (Number(f.sqft_carpet) || 0) + (Number(f.sqft_hard_floor) || 0)
   const calc = f.facility_type && f.frequency ? calculatedMonthly(f) : 0
-  const total = Number(r.priceOverride) > 0 ? round2(r.priceOverride) : calc
+  const servicePrice = Number(r.priceOverride) > 0 ? round2(r.priceOverride) : calc
+  const applianceItems = applianceLines(r.appliances)
+  const total = round2(servicePrice + applianceItems.reduce((s, i) => s + i.amount, 0))
   const suppliesPrice = r.suppliesOffered ? round2(r.suppliesPrice) : 0
   const days = schedule.service_days?.trim()
   const restrooms = Number(f.restrooms) || 0
@@ -116,7 +119,10 @@ export function buildProposal(state) {
     ],
     scopeLegend: '(EV) = each visit  ·  (M) = monthly  ·  (Q) = quarterly',
     scope,
-    items: [{ label: `Recurring janitorial service, ${freq?.label?.toLowerCase() || ''}${days ? ` (${days})` : ''}`, amount: total, suffix: ' / month' }],
+    items: [
+      { label: `Recurring janitorial service, ${freq?.label?.toLowerCase() || ''}${days ? ` (${days})` : ''}`, amount: servicePrice, suffix: ' / month' },
+      ...applianceItems,
+    ],
     totalLabel: 'Total monthly investment',
     total,
     totalSuffix: ' / month',
@@ -127,6 +133,18 @@ export function buildProposal(state) {
       serviceDays: days ? `on ${days}` : '', suppliesOffered: suppliesPrice > 0, suppliesPrice,
     }),
   }
+}
+
+/** Recurring appliance add-ons: price per occurrence x times per month. */
+export function applianceLines(appliances = {}) {
+  return APPLIANCE_ADDONS.filter(a => appliances?.[a.id]?.on).map(a => {
+    const times = Math.max(1, Number(appliances[a.id].perMonth) || 1)
+    return {
+      label: `${a.label}, ${times}x per month ($${a.price} each)`,
+      amount: round2(a.price * times),
+      suffix: ' / month',
+    }
+  })
 }
 
 function todayLocal() {

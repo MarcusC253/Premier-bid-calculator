@@ -1,4 +1,5 @@
-import { Field, TextInput, DateInput, NumberInput } from './Inputs'
+import { Field, TextInput, DateInput, NumberInput, CheckCard } from './Inputs'
+import { APPLIANCE_ADDONS } from '../config/proposal'
 import { oneTimeLabor } from '../lib/proposal'
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
@@ -10,6 +11,7 @@ export default function StepOneTimeJob({ oneTime, setOneTime, schedule, setSched
   const setExtra = (i, k, v) => upd('extras')(extras.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
   const labor = oneTimeLabor(oneTime)
   const extrasTotal = extras.reduce((s, x) => s + (Number(x.price) || 0), 0)
+    + APPLIANCE_ADDONS.reduce((s, a) => s + (oneTime.appliances?.[a.id] ? a.price : 0), 0)
 
   return (
     <div className="space-y-5 animate-fade-up">
@@ -37,6 +39,11 @@ export default function StepOneTimeJob({ oneTime, setOneTime, schedule, setSched
         </div>
         <div className="text-sm text-navy-500">Labor: <span className="font-medium text-ink">{money(labor)}</span></div>
 
+        {APPLIANCE_ADDONS.map((a) => (
+          <CheckCard key={a.id} checked={!!oneTime.appliances?.[a.id]}
+            onChange={(c) => upd('appliances')({ ...(oneTime.appliances || {}), [a.id]: c })}
+            label={`${a.label} ($${a.price})`} />
+        ))}
         <div className="space-y-2">
           <div className="text-sm font-medium text-ink">Extras (flat price)</div>
           {extras.map((x, i) => (

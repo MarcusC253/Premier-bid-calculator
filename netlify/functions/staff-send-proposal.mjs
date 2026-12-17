@@ -26,7 +26,7 @@ export const handler = async (event) => {
   try { body = JSON.parse(event.body || '{}') } catch { return json(400, { error: 'Bad JSON' }) }
 
   if (!env('STAFF_PASSCODE')) return json(500, { error: 'STAFF_PASSCODE is not set for this deploy in Netlify' })
-  if (!passcodeOk(body.passcode)) return json(401, { error: 'Wrong staff passcode' })
+  if (!passcodeOk(body.passcode)) return json(401, { error: 'Wrong staff passcode. If it was just changed in Netlify, the site needs a fresh deploy first.' })
 
   const state = body.state || {}
   const proposal = buildProposal(state)

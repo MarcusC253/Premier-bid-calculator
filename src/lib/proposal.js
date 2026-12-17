@@ -47,11 +47,11 @@ export function buildProposal(state) {
     kind,
     date: state.proposalDate ? formatLongDate(state.proposalDate) : formatLongDate(todayLocal()),
     client: {
-      business: contact.business_name || '',
-      contact: contact.contact_name || '',
-      email: contact.contact_email || '',
-      phone: contact.contact_phone || '',
-      address: contact.site_address || '',
+      business: String(contact.business_name || '').trim(),
+      contact: String(contact.contact_name || '').trim(),
+      email: String(contact.contact_email || '').trim(),
+      phone: String(contact.contact_phone || '').trim(),
+      address: String(contact.site_address || '').trim(),
     },
     notes: String(customNotes || '').split('\n').map(s => s.trim()).filter(Boolean),
   }

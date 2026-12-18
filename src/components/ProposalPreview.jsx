@@ -92,7 +92,7 @@ export default function ProposalPreview({ proposal, formState, recurring, setRec
         {result?.ok && (
           <div className="rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-900 space-y-1">
             <div><b>Sent</b> to {result.emailedTo} (proposal {result.id}). You got a copy by email.</div>
-            <div>{result.ghl?.ok ? 'GoHighLevel: contact updated and deal moved to Proposal Sent. Follow-ups will start.' :
+            <div>{result.ghl?.ok ? `GoHighLevel: deal "${result.ghl.dealName || ''}" moved to Proposal Sent (deal id ${result.ghl.opportunityId || '?'}). Follow-ups will start.` :
               `GoHighLevel was NOT updated (${result.ghl?.note || 'unknown error'}). Move the deal to Proposal Sent by hand.`}</div>
           </div>
         )}

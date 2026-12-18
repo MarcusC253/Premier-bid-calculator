@@ -69,7 +69,8 @@ export async function markProposalSent({ client, dealName, value }) {
     const contactId = contact?.id
     const { pipelineId, stageId } = await findStage('Proposal Sent')
     const { opportunities = [] } = await ghl(`/opportunities/search?location_id=${location()}&contact_id=${contactId}&pipeline_id=${pipelineId}&status=open`)
-    let opportunityId = opportunities[0]?.id
+    // Safety: only reuse a deal that really belongs to this contact.
+    let opportunityId = opportunities.find(o => (o.contactId || o.contact?.id) === contactId)?.id
     const update = { pipelineId, pipelineStageId: stageId, status: 'open', monetaryValue: value, name: dealName }
     if (!opportunityId) {
       try {
@@ -88,7 +89,7 @@ export async function markProposalSent({ client, dealName, value }) {
     } else {
       await ghl(`/opportunities/${opportunityId}`, { method: 'PUT', body: update })
     }
-    return { ok: true, contactId, opportunityId }
+    return { ok: true, contactId, opportunityId, pipelineId, dealName }
   } catch (err) {
     console.error('GHL send step failed', err)
     return { ok: false, note: String(err.message || err).slice(0, 300) }

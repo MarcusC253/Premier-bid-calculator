@@ -15,6 +15,7 @@ export default function SignPage() {
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pdfKey, setPdfKey] = useState(0)
+  const [signedPdfUrl, setSignedPdfUrl] = useState('')
 
   useEffect(() => {
     fetch(api).then(async (r) => {
@@ -33,6 +34,10 @@ export default function SignPage() {
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.error || 'Could not sign')
       setInfo({ ...info, status: 'signed', signed: d.signed })
+      if (d.pdf) {
+        const bytes = Uint8Array.from(atob(d.pdf), (c) => c.charCodeAt(0))
+        setSignedPdfUrl(URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })))
+      }
       setPdfKey((k) => k + 1)
     } catch (e) { setErr(e.message) } finally { setBusy(false) }
   }
@@ -86,7 +91,7 @@ export default function SignPage() {
                   </div>
                 )}
               </div>
-              <iframe key={pdfKey} title="Proposal" src={`${api}&format=pdf`}
+              <iframe key={pdfKey} title="Proposal" src={signedPdfUrl || `${api}&format=pdf&v=${pdfKey}`}
                 className="w-full h-[80vh] bg-white rounded-2xl shadow-card border border-navy-100" />
             </>
           )}

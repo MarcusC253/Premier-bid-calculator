@@ -28,6 +28,7 @@ export async function buildStaffProposalPdf(p, opts = {}) {
   const F = {
     reg: await pdf.embedFont(StandardFonts.Helvetica),
     bold: await pdf.embedFont(StandardFonts.HelveticaBold),
+    sig: await pdf.embedFont(StandardFonts.HelveticaBoldOblique),
   }
 
   let page, y
@@ -182,7 +183,7 @@ export async function buildStaffProposalPdf(p, opts = {}) {
   const sw = (W - 2 * M - 40) / 2
   const sig = opts.signature
   if (sig) {
-    txt(`/s/ ${sig.name}`, M, y + 6, 12, F.bold)
+    txt(sig.name, M, y + 6, 15, F.sig, rgb(17 / 255, 38 / 255, 92 / 255))
     rightTxt(sig.date, M + sw, y + 6, 9, F.reg, NAVY)
   }
   page.drawLine({ start: { x: M, y }, end: { x: M + sw, y }, thickness: 0.75, color: INK })

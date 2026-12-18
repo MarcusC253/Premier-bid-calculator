@@ -95,7 +95,9 @@ export const handler = async (event) => {
       text: `${p.client.business} signed ${id}; GHL update failed: ${ghl.note}`,
     }).catch(() => {})
   }
-  return json(200, { ok: true, signed: rec.signed })
+  // Send the signed PDF back so the page shows the signature right away
+  // (a fresh read of the store can lag behind for a few seconds).
+  return json(200, { ok: true, signed: rec.signed, pdf: Buffer.from(pdf).toString('base64') })
 }
 
 function sigFor(rec) {

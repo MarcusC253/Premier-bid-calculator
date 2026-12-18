@@ -4,7 +4,7 @@
 // ============================================================================
 
 import { FACILITY_AREAS, FACILITY_TYPES, FREQUENCIES } from '../config/pricing.js'
-import { ONE_TIME_RULES, ONE_TIME_SCOPE, buildTerms, APPLIANCE_ADDONS } from '../config/proposal.js'
+import { ONE_TIME_RULES, ONE_TIME_SCOPE, RECURRING_RULES, buildTerms, APPLIANCE_ADDONS } from '../config/proposal.js'
 import { computeBid, formatLongDate } from './calculate.js'
 
 const FREQ_TAG = { EV: 'EV', M: 'M', Q: 'Q' }
@@ -93,7 +93,8 @@ export function buildProposal(state) {
   const freq = FREQUENCIES.find(x => x.id === f.frequency)
   const facilityLabel = FACILITY_TYPES.find(x => x.id === f.facility_type)?.label || 'Facility'
   const sqft = (Number(f.sqft_carpet) || 0) + (Number(f.sqft_hard_floor) || 0)
-  const calc = f.facility_type && f.frequency ? calculatedMonthly(f) : 0
+  const rawCalc = f.facility_type && f.frequency ? calculatedMonthly(f) : 0
+  const calc = rawCalc > 0 ? Math.max(rawCalc, RECURRING_RULES.minMonthly) : 0
   const servicePrice = Number(r.priceOverride) > 0 ? round2(r.priceOverride) : calc
   const applianceItems = applianceLines(r.appliances)
   const total = round2(servicePrice + applianceItems.reduce((s, i) => s + i.amount, 0))
@@ -127,6 +128,8 @@ export function buildProposal(state) {
     total,
     totalSuffix: ' / month',
     calculated: calc,
+    minMonthly: RECURRING_RULES.minMonthly,
+    belowFloor: servicePrice > 0 && servicePrice < RECURRING_RULES.minMonthly,
     optional: suppliesPrice > 0 ? { label: 'Optional: ' + 'Premier supplies restroom consumables (toilet paper, trash liners, seat covers). Check the box to add.', amount: suppliesPrice, withTotal: round2(total + suppliesPrice) } : null,
     terms: buildTerms({
       kind, clientName: base.client.business, total, startLabel,

@@ -34,6 +34,7 @@ export const RECURRING_RULES = {
   noticeDays: 20,
   cureDays: 30,
   earlyCancelMultiple: 2.5,
+  minMonthly: 465, // floor price (Marcus, Dec 17 2026): the calculator never quotes below this
 }
 
 // One-time jobs: billable labor rate and payment terms.

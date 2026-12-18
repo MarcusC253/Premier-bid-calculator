@@ -72,13 +72,16 @@ export default function ProposalPreview({ proposal, formState, recurring, setRec
             <NumberInput value={recurring.priceOverride} onChange={(v) => setRecurring({ ...recurring, priceOverride: v })} placeholder={String(proposal.calculated)} suffix="$/mo" />
           </Field>
         )}
+        {isRecurring && proposal.belowFloor && (
+          <div className="text-sm text-red-700">Below the {money(proposal.minMonthly)}/mo floor price. Raise the price to send.</div>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <a href={url || undefined} download={fileName}
             className={`px-6 py-3.5 rounded-xl font-medium text-center transition-all shadow-card ${url ? 'bg-ink text-white hover:bg-navy-700' : 'bg-navy-100 text-navy-300 pointer-events-none'}`}>
             Download PDF
           </a>
-          <button type="button" onClick={send} disabled={sending || !passcode || result?.ok}
+          <button type="button" onClick={send} disabled={sending || !passcode || result?.ok || proposal.belowFloor}
             className={`px-6 py-3.5 rounded-xl font-medium break-all transition-all shadow-card ${confirming ? 'bg-accent text-ink' : 'bg-ink text-white hover:bg-navy-700'} disabled:bg-navy-100 disabled:text-navy-300 disabled:cursor-not-allowed`}>
             {sending ? 'Sending…' : result?.ok ? 'Sent' : confirming ? `Confirm: send to ${proposal.client.email}` : 'Send to client'}
           </button>

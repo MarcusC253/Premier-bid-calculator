@@ -186,6 +186,9 @@ export async function buildStaffProposalPdf(p, opts = {}) {
     txt(sig.name, M, y + 6, 15, F.sig, rgb(17 / 255, 38 / 255, 92 / 255))
     rightTxt(sig.date, M + sw, y + 6, 9, F.reg, NAVY)
   }
+  // Premier signs when it sends the proposal.
+  txt(CO.signer, M + sw + 40, y + 6, 15, F.sig, rgb(17 / 255, 38 / 255, 92 / 255))
+  if (p.date) rightTxt(p.date, W - M, y + 6, 9, F.reg, NAVY)
   page.drawLine({ start: { x: M, y }, end: { x: M + sw, y }, thickness: 0.75, color: INK })
   page.drawLine({ start: { x: M + sw + 40, y }, end: { x: W - M, y }, thickness: 0.75, color: INK })
   txt(sig ? 'Client signature (signed electronically) / date' : 'Client signature / date', M, y - 11, 9, F.reg, NAVY)

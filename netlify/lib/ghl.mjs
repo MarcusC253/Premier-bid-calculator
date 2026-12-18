@@ -36,8 +36,10 @@ async function ghl(path, { method = 'GET', body } = {}) {
 async function findStage(stageName, preferPipelineId) {
   const { pipelines = [] } = await ghl(`/opportunities/pipelines?locationId=${location()}`)
   const want = stageName.toLowerCase()
-  // Look in the deal's own pipeline first, then the others.
-  pipelines.sort((a, b) => (b.id === preferPipelineId) - (a.id === preferPipelineId))
+  // Look in the deal's own pipeline first, then the sales pipeline, then the others.
+  const salesName = env('GHL_PIPELINE_NAME', 'Commercial Cleaning Sales').toLowerCase()
+  const rank = (p) => (p.id === preferPipelineId ? 2 : 0) + (p.name?.trim().toLowerCase() === salesName ? 1 : 0)
+  pipelines.sort((a, b) => rank(b) - rank(a))
   for (const p of pipelines) {
     const st = (p.stages || []).find(s => s.name?.trim().toLowerCase() === want)
     if (st) return { pipelineId: p.id, stageId: st.id }

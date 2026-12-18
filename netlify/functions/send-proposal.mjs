@@ -24,6 +24,8 @@ import {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const handler = async (event) => {
+  // Customer instant quote is off until Marcus reviews it (Netlify env CLIENT_QUOTE_ENABLED=true turns it on).
+  if (process.env.CLIENT_QUOTE_ENABLED !== 'true') return { statusCode: 404, body: 'Not found' }
   if (event.httpMethod !== 'POST') return json(405, { error: 'POST only' })
 
   let body

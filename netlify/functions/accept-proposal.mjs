@@ -9,6 +9,8 @@ import { COMPANY } from '../../src/config/pricing.js'
 import { esc, logLead, notifyList, sendEmail, siteUrl, verifyLead } from '../lib/shared.mjs'
 
 export const handler = async (event) => {
+  // Customer instant quote is off until Marcus reviews it (Netlify env CLIENT_QUOTE_ENABLED=true turns it on).
+  if (process.env.CLIENT_QUOTE_ENABLED !== 'true') return { statusCode: 404, body: 'Not found' }
   const { id, t } = event.queryStringParameters || {}
   if (!verifyLead(id, t)) {
     return redirect(`${siteUrl()}/quote/accepted?status=invalid`)

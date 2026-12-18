@@ -47,10 +47,12 @@ export const ONE_TIME_RULES = {
 
 // Optional restroom supplies add-on (recurring only). Price is entered per
 // proposal; Premier's rule is Costco cost x 1.20.
-// Appliance cleaning add-ons (Marcus, Dec 17 2026): recurring = this price per month; one-time = this price once.
+// Appliance cleaning add-ons, price PER OCCURRENCE (Marcus, Dec 18 2026).
+// Recurring: price x times per month, folded into the monthly price. One-time: once.
+// The client sees the task in the scope, not a separate price.
 export const APPLIANCE_ADDONS = [
-  { id: 'microwave', label: 'Microwave cleaning', price: 20 },
-  { id: 'fridge', label: 'Refrigerator cleaning', price: 35 },
+  { id: 'microwave', label: 'Microwave cleaning', task: 'Clean microwave', price: 20 },
+  { id: 'fridge', label: 'Refrigerator cleaning', task: 'Clean refrigerator', price: 35 },
 ]
 
 export const SUPPLIES_ADDON = {

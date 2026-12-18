@@ -61,14 +61,17 @@ export default function ProposalPreview({ proposal, formState, recurring, setRec
           <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">Check the proposal</h2>
           <div className="text-right">
             <div className="text-2xl font-semibold text-ink">{money(proposal.total)}{isRecurring ? '/mo' : ''}</div>
-            {isRecurring && proposal.calculated !== proposal.total && (
+            {isRecurring && proposal.applianceMonthly > 0 && (
+              <div className="text-xs text-navy-400">Cleaning {money(proposal.servicePrice)} + appliances {money(proposal.applianceMonthly)} (staff only)</div>
+            )}
+            {isRecurring && proposal.calculated !== proposal.servicePrice && (
               <div className="text-xs text-navy-400">Calculator: {money(proposal.calculated)}/mo</div>
             )}
           </div>
         </div>
 
         {isRecurring && (
-          <Field label="Price on the proposal" hint={`Blank = calculator price (${money(proposal.calculated)}/mo)`}>
+          <Field label="Price on the proposal" hint={`Cleaning only. Blank = calculator price (${money(proposal.calculated)}/mo)`}>
             <NumberInput value={recurring.priceOverride} onChange={(v) => setRecurring({ ...recurring, priceOverride: v })} placeholder={String(proposal.calculated)} suffix="$/mo" />
           </Field>
         )}

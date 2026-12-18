@@ -65,9 +65,16 @@ export function buildProposal(state) {
     for (const x of o.extras || []) {
       if (x.label?.trim() && Number(x.price) > 0) items.push({ label: x.label.trim(), amount: round2(x.price) })
     }
-    for (const a of APPLIANCE_ADDONS) if (o.appliances?.[a.id]) items.push({ label: a.label, amount: a.price })
+    // Appliance add-ons: folded into the job price (the client doesn't see a separate price), listed in the scope.
+    const appl = APPLIANCE_ADDONS.filter(a => o.appliances?.[a.id])
+    const applCost = appl.reduce((s, a) => s + a.price, 0)
+    if (applCost > 0) {
+      if (items.length) items[0] = { ...items[0], amount: round2(items[0].amount + applCost) }
+      else items.push({ label: o.title || 'Cleaning service', amount: applCost })
+    }
     const total = round2(items.reduce((s, i) => s + i.amount, 0))
     const scope = ONE_TIME_SCOPE.filter(b => o.scope?.[b.id]).map(b => ({ label: b.label, tasks: b.tasks }))
+    if (appl.length) scope.push({ label: 'Appliances', tasks: appl.map(a => a.task) })
     return {
       ...base,
       title: 'One-Time Cleaning Proposal',
@@ -98,8 +105,10 @@ export function buildProposal(state) {
   const rawCalc = f.facility_type && f.frequency ? calculatedMonthly(f) : 0
   const calc = rawCalc > 0 ? Math.max(rawCalc, RECURRING_RULES.minMonthly) : 0
   const servicePrice = Number(r.priceOverride) > 0 ? round2(r.priceOverride) : calc
-  const applianceItems = applianceLines(r.appliances)
-  const total = round2(servicePrice + applianceItems.reduce((s, i) => s + i.amount, 0))
+  // Appliance add-ons: $ per occurrence x times per month, folded into the monthly price (no separate price for the client).
+  const appl = applianceLines(r.appliances)
+  const applMonthly = round2(appl.reduce((s, a) => s + a.monthly, 0))
+  const total = round2(servicePrice + applMonthly)
   const suppliesPrice = r.suppliesOffered ? round2(r.suppliesPrice) : 0
   const days = schedule.service_days?.trim()
   const restrooms = Number(f.restrooms) || 0
@@ -111,6 +120,7 @@ export function buildProposal(state) {
       tasks: a.tasks.map(t => `(${FREQ_TAG[t.freq] || t.freq}) ${withDustLimit(t.text)}`),
     }
   })
+  if (appl.length) scope.push({ label: 'Appliances', tasks: appl.map(a => `${a.task} (${a.times}x per month)`) })
 
   return {
     ...base,
@@ -123,13 +133,14 @@ export function buildProposal(state) {
     scopeLegend: '(EV) = each visit  ·  (M) = monthly  ·  (Q) = quarterly',
     scope,
     items: [
-      { label: `Recurring janitorial service, ${freq?.label?.toLowerCase() || ''}${days ? ` (${days})` : ''}`, amount: servicePrice, suffix: ' / month' },
-      ...applianceItems,
+      { label: `Recurring janitorial service, ${freq?.label?.toLowerCase() || ''}${days ? ` (${days})` : ''}`, amount: total, suffix: ' / month' },
     ],
     totalLabel: 'Total monthly investment',
     total,
     totalSuffix: ' / month',
     calculated: calc,
+    servicePrice,
+    applianceMonthly: applMonthly,
     minMonthly: RECURRING_RULES.minMonthly,
     belowFloor: servicePrice > 0 && servicePrice < RECURRING_RULES.minMonthly,
     optional: suppliesPrice > 0 ? { label: 'Optional: ' + 'Premier supplies restroom consumables (toilet paper, trash liners, seat covers). Check the box to add.', amount: suppliesPrice, withTotal: round2(total + suppliesPrice) } : null,
@@ -140,13 +151,12 @@ export function buildProposal(state) {
   }
 }
 
-/** Recurring appliance add-ons: flat monthly price (cleaned once a month). */
+/** Recurring appliance add-ons: price per occurrence x times per month. */
 export function applianceLines(appliances = {}) {
-  return APPLIANCE_ADDONS.filter(a => appliances?.[a.id]?.on).map(a => ({
-    label: `${a.label}, monthly`,
-    amount: a.price,
-    suffix: ' / month',
-  }))
+  return APPLIANCE_ADDONS.filter(a => appliances?.[a.id]?.on).map(a => {
+    const times = Math.max(1, Math.round(Number(appliances[a.id].perMonth) || 1))
+    return { ...a, times, monthly: round2(a.price * times) }
+  })
 }
 
 function todayLocal() {

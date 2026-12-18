@@ -10,6 +10,7 @@ import {
   FREQUENCIES,
   FACILITY_TYPES,
   FACILITY_AREAS,
+  CLIENT_QUOTE,
 } from '../config/pricing.js'
 
 /**
@@ -162,4 +163,157 @@ export function buildFilename({ contact, agreement }) {
   const cleanLast = lastName.replace(/[^A-Za-z0-9-]/g, '')
   const dateStr = (agreement?.agreement_date || todayISO()).replace(/-/g, '')
   return `PJS_ServiceAgreement_${cleanLast}_${dateStr}`
+}
+
+// ============================================================================
+// v3 — Client self-serve quote
+// ============================================================================
+// Translates the client's six simple answers into the same facility inputs the
+// Consultant view uses, then runs them through computeBid(). No separate
+// pricing math lives here — only the translation and the range display.
+// ============================================================================
+
+
+/**
+ * answers: {
+ *   facility_type: id from CLIENT_QUOTE.facilityTypes,
+ *   sqft:          number (exact) or '' / null,
+ *   size_range:    id from CLIENT_QUOTE.sizeRanges (used when sqft is empty),
+ *   floor_mix:     id from CLIENT_QUOTE.floorMix,
+ *   restrooms:     number,
+ *   frequency:     id from FREQUENCIES, or 'not_sure',
+ * }
+ *
+ * Returns {
+ *   needsReview: bool, reviewReason: string|null,
+ *   frequencyId, frequencyAssumed: bool, sqftUsed, sqftIsEstimate,
+ *   facility: {...engine inputs at the client's frequency},
+ *   cards: [{ frequencyId, label, perWeek, exact, low, high, isPick }],
+ *   pick:  the card where isPick === true,
+ * }
+ */
+export function computeClientQuote(answers) {
+  const cfg = CLIENT_QUOTE
+
+  // ---- Cases that skip instant pricing --------------------------------------
+  if (answers.facility_type === 'other') {
+    return review('Facility type "Something Else" — needs a quick call to price.')
+  }
+  const reviewAddOn = (answers.add_ons || []).find(id => cfg.reviewAddOns.includes(id))
+  if (reviewAddOn) {
+    const label = cfg.addOns.find(a => a.id === reviewAddOn)?.label ?? reviewAddOn
+    return review(`${label} requested — needs eyes on the space before pricing.`)
+  }
+  const exactSqft = Number(answers.sqft) || 0
+  const range = cfg.sizeRanges.find(r => r.id === answers.size_range)
+  if (!exactSqft && range && range.sqft == null) {
+    return review('Over 20,000 sq ft — priced individually.')
+  }
+  if (!exactSqft && !range) {
+    return review('No square footage given.')
+  }
+
+  // ---- Translate answers → engine inputs ------------------------------------
+  const sqftUsed = exactSqft || range.sqft
+  const sqftIsEstimate = !exactSqft
+  const frequencyAssumed = !answers.frequency || answers.frequency === 'not_sure'
+  const frequencyId = frequencyAssumed ? cfg.defaultFrequency : answers.frequency
+
+  const toFacility = (sqft, freqId) => {
+    const mix = cfg.floorMix.find(m => m.id === answers.floor_mix) ?? cfg.floorMix[1]
+    const carpet = Math.round(sqft * mix.carpetShare)
+    const bins = Math.max(1, Math.round(sqft / cfg.sqftPerBin))
+    return {
+      facility_type: answers.facility_type,
+      sqft_carpet: carpet,
+      sqft_hard_floor: sqft - carpet,
+      restrooms: Number(answers.restrooms) || 0,
+      trash_bins: bins,
+      recycle_bins: bins,
+      condition: cfg.defaultCondition,
+      frequency: freqId,
+    }
+  }
+  const monthly = (sqft, freqId) =>
+    computeBid({ contact: {}, agreement: {}, facility: toFacility(sqft, freqId), areas: {} })
+      .calculation.monthly_bid
+
+  // ---- Build the price for one frequency ------------------------------------
+  const priceFor = (freqId) => {
+    const exact = applyMinimum(monthly(sqftUsed, freqId))
+    let low, high
+    if (sqftIsEstimate) {
+      // Unknown exact size: range spans the size bracket itself.
+      low = applyMinimum(monthly(range.low, freqId))
+      high = applyMinimum(monthly(range.high, freqId))
+    } else {
+      low = exact * (1 - cfg.lockPercent)
+      high = exact * (1 + cfg.lockPercent)
+    }
+    return {
+      exact: round(exact, 2),
+      low: Math.max(roundDown(low, cfg.roundTo), cfg.minimumMonthly || 0),
+      high: Math.max(roundUp(high, cfg.roundTo), cfg.minimumMonthly || 0),
+    }
+  }
+
+  // ---- Side-by-side frequency cards -----------------------------------------
+  const ladder = cfg.cardFrequencies.includes(frequencyId)
+    ? cfg.cardFrequencies
+    : [...cfg.cardFrequencies, frequencyId].sort(
+        (a, b) => freqDef(a).perWeek - freqDef(b).perWeek)
+  const i = ladder.indexOf(frequencyId)
+  const start = Math.max(0, Math.min(i - 1, ladder.length - 3))
+  const cardIds = ladder.slice(start, start + 3)
+
+  const cards = cardIds.map(id => ({
+    frequencyId: id,
+    label: freqDef(id).label,
+    perWeek: freqDef(id).perWeek,
+    isPick: id === frequencyId,
+    ...priceFor(id),
+  }))
+
+  return {
+    needsReview: false,
+    reviewReason: null,
+    frequencyId,
+    frequencyAssumed,
+    sqftUsed,
+    sqftIsEstimate,
+    facility: toFacility(sqftUsed, frequencyId),
+    cards,
+    pick: cards.find(c => c.isPick),
+  }
+
+  function review(reason) {
+    return { needsReview: true, reviewReason: reason, cards: [], pick: null }
+  }
+}
+
+function freqDef(id) {
+  return FREQUENCIES.find(f => f.id === id) ?? FREQUENCIES[2]
+}
+function applyMinimum(n) {
+  return Math.max(n, CLIENT_QUOTE.minimumMonthly || 0)
+}
+function roundDown(n, step) { return Math.floor(n / step) * step }
+function roundUp(n, step) { return Math.ceil(n / step) * step }
+
+/** Whole-dollar currency, e.g. "$1,275". */
+export function formatWholeDollars(n) {
+  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+}
+
+/** Next N months as { value: 'YYYY-MM', label: 'January 2027' }. */
+export function upcomingStartMonths(n = CLIENT_QUOTE.startMonthsAhead, from = new Date()) {
+  const out = []
+  for (let k = 1; k <= n; k++) {
+    const d = new Date(from.getFullYear(), from.getMonth() + k, 1)
+    out.push({
+      value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      label: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    })
+  }
+  return out
 }

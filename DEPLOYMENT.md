@@ -163,3 +163,19 @@ This creates a revert commit and Netlify rebuilds with v1.
 
 Nothing about the deployment pipeline needs reconfiguring. v2 just builds
 into the same `dist/` Netlify is already configured to serve.
+
+## Staff proposal sender: Netlify environment variables
+
+Set these in Netlify (Site configuration > Environment variables). Mark the secret ones
+"Contains secret values" and fill in Production, Deploy Previews and Branch deploys.
+
+| Variable | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | Resend key used to email proposals and signed copies |
+| `ACCEPT_SECRET` | Random secret that signs the client's review-and-sign link |
+| `GHL_API_KEY` | GoHighLevel private integration token (Contacts + Opportunities only) |
+| `STAFF_PASSCODE` | Passphrase staff type once before the app can send a proposal |
+| `GHL_LOCATION_ID` | Optional. Defaults to the Premier sub-account |
+| `STAFF_PROPOSAL_FROM` / `STAFF_PROPOSAL_REPLY_TO` | Optional. Default sender joinus@, replies to the GHL inbound address |
+
+New or changed variables only take effect after a fresh deploy.

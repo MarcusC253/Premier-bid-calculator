@@ -278,3 +278,47 @@ No re-architecture needed. The only file that has to change in any meaningful wa
 - **The pricing config is the only file Jessa or anyone non-technical should touch.** Lock down branch protection if you want, or have her submit changes via PR.
 
 Built with React 18, Vite 5, and Tailwind 3.
+
+---
+
+## Client instant quote (`/quote`) — v3, Phase 1
+
+A phone-first, self-serve quote for prospects at `bid.premierjanservices.com/quote`.
+The Consultant view at `/` is unchanged.
+
+- **Six questions:** facility type, square feet (or a size range), floor mix, restrooms, frequency, optional add-ons.
+- **Price screen:** monthly range (exact price ±15%, rounded to $25) plus three side-by-side frequency cards.
+- **Same engine:** answers are translated into the normal `computeBid()` inputs — no separate pricing math.
+- **Settings:** `CLIENT_QUOTE` at the bottom of `src/config/pricing.js` (lock %, floor splits, bins per sq ft, size ranges, $465 monthly minimum, which facility types/add-ons go to review).
+- **Goes to review instead of an instant price:** "Something else" facility type, over 20,000 sq ft, or post-construction cleanup.
+- **Lead capture:** see Phase 2 below. A backup copy of every lead also goes to Netlify Forms (`client-quote`).
+
+**Test locally:** `npm run dev`, then open `http://localhost:5173/quote`.
+
+### Phase 2 — emailed PDF proposal + lead log
+
+Clients must enter name, business, email, phone and address **before** they see a price.
+`netlify/functions/send-proposal.mjs` runs twice and always recalculates the price on the server:
+
+1. **See my price** (step `lead`): adds a row to the Google Sheet (status *Saw price*) and emails a "New lead" summary to `PROPOSAL_NOTIFY` — even if the client leaves right after.
+2. **Email me my proposal** (step `proposal`): builds a branded PDF (`netlify/lib/proposal-pdf.mjs`) for the frequency they picked, emails it through Resend with an **Accept & start onboarding** button, and updates the same row to *Quoted*.
+
+Quotes that need review (post-construction, over 20,000 sq ft, "Something else") get a short "we'll reach out" email instead, and you get a REVIEW alert.
+
+**Accept & start onboarding** hits `netlify/functions/accept-proposal.mjs`, which checks the signed link, marks the row **Accepted** in the sheet, emails you, and shows the client the thank-you page at `/quote/accepted`.
+
+**Environment variables** (Netlify → Site configuration → Environment variables):
+
+| Variable | Required | What it is |
+| --- | --- | --- |
+| `RESEND_API_KEY` | Yes | Resend API key with sending access. Without it, nothing is emailed. |
+| `ACCEPT_SECRET` | Yes | Any long random string. Signs the accept links. |
+| `LEADS_WEBHOOK_URL` | For the sheet | Web app URL from `integrations/google-sheets-lead-log.gs`. |
+| `LEADS_WEBHOOK_SECRET` | For the sheet | Same phrase as `SECRET` in that script. |
+| `PUBLIC_SITE_URL` | At launch | `https://bid.premierjanservices.com`, so accept links use the real domain. |
+| `PROPOSAL_FROM` | No | Default `Premier Janitorial <proposals@premierjanservices.com>`. Domain must be verified in Resend. |
+| `PROPOSAL_NOTIFY` | No | Comma list that gets every quote. Default `email@premierjanservices.com,marcuscrockett2000@gmail.com`. |
+
+**Lead log setup:** follow the steps at the top of `integrations/google-sheets-lead-log.gs`.
+
+**Test locally:** `npx netlify dev`, then open `http://localhost:8888/quote`. Without `RESEND_API_KEY` the function runs but sends nothing.

@@ -39,8 +39,8 @@ export const HARD_FLOOR_RATE = 2000
 
 // Facility type display labels (used in the UI)
 export const FACILITY_TYPES = [
-  { id: 'open_office',    label: 'Office (open carpet)', blurb: 'Cubicles or open-plan, mostly carpet' },
-  { id: 'mixed_office',   label: 'Office (mixed)',       blurb: 'Mix of carpet, hard floor, private offices' },
+  // One office choice. Priced at the open_office rate (3,500 sq ft/hr).
+  { id: 'open_office',    label: 'Office',               blurb: 'Admin offices, cubicles, private offices' },
   { id: 'medical_dental', label: 'Medical or Dental',    blurb: 'Exam rooms, lobbies, sanitization-heavy' },
   { id: 'warehouse',      label: 'Warehouse',            blurb: 'Open production or storage areas' },
   { id: 'retail',         label: 'Retail',               blurb: 'Showroom or storefront' },
@@ -72,10 +72,9 @@ export const COMPANY = {
   shortName: 'Premier Janitorial',
   city: 'Tacoma, WA',
   phone: '(253) 245-1534',
-  email: 'marcus@premierjanservices.com',
+  email: 'joinus@premierjanservices.com',
   website: 'www.premierjanservices.com',
-  ownerName: 'Marcus Crockett',
-  ownerTitle: 'Owner',
+  ownerName: 'Marcus C.',
 }
 
 // ============================================================================
@@ -197,44 +196,98 @@ export const FACILITY_AREAS = [
 ]
 
 // ============================================================================
-// v2 ADDITIONS — Service Agreement boilerplate
-// ============================================================================
-// Centralized so the legal language can be edited in one place. Term 4 has a
-// {serviceDaysHours} template variable — see ResultsScreen for substitution.
+// Insurance wording for the client self-serve quote PDF.
+// Staff proposal wording and terms live in src/config/proposal.js.
 // ============================================================================
 
 export const AGREEMENT = {
-  contractTermLabel: '12 Months (auto-renewing)',
-
   insuranceText:
     'Premier Janitorial Services LLC maintains $2,000,000 general liability ' +
-    'coverage and a $50,000 janitorial bond. Higher insurance limits may be ' +
-    'accommodated upon written client request. Certificates of insurance are ' +
+    'coverage and a $50,000 janitorial bond. Certificates of insurance are ' +
     'available upon request.',
+}
 
-  qualityControlText:
-    "We conduct regular on-site evaluations to ensure our clients' " +
-    'satisfaction. Our supervisors complete a quality control checklist after ' +
-    'each clean on new accounts and on a scheduled basis for all existing ' +
-    'accounts. Any issues identified are resolved within 24 hours of discovery.',
+// ============================================================================
+// v3 ADDITIONS — Client self-serve quote (/quote)
+// ============================================================================
+// Settings for the client-facing quote wizard. The client quote runs through
+// the SAME computeBid() engine and the SAME rates above — these settings only
+// translate the client's six simple answers into engine inputs and control
+// how the price range is shown.
+// ============================================================================
 
-  // Term 4 inserts {serviceDaysHours}; everything else is static.
-  terms: [
-    'This is a rolling 12-month contract. The contract will automatically renew for additional 12-month periods unless terminated by either party in accordance with the terms of this agreement.',
-    'The client may only terminate this contract due to poor service by Premier Janitorial Services LLC. The client must provide written notice of their dissatisfaction and give Premier Janitorial Services LLC a reasonable opportunity to remedy the issue before termination is initiated.',
-    'Every 12 months, the contract will have a 3% cost of living increase. The new rate will be effective on the anniversary of the contract start date. Client will be notified in writing 30 days in advance.',
-    'Days and hours of service: {serviceDaysHours}.',
-    'All payments are due on the 3rd of each month. Premier Janitorial Services LLC will provide an invoice no later than the 25th of the prior month.',
-    'If payment is not received by the 5th of the month, a late fee of $20.00 will be added for each additional day the payment is overdue.',
-    'If the client cancels service for any reason other than documented poor performance by Premier Janitorial Services LLC, the client will pay a cancellation fee equal to 2.5 times the monthly service charge.',
-    'The client will have a 60-day grace period at the beginning of the contract to ensure satisfaction with the cleaning service.',
-    'If the client is not satisfied with the cleaning service within the first 60 days, they must provide at least 30 days written notice to exit the contract without cancellation penalty.',
-    'If the client cancels service with an outstanding balance, Premier Janitorial Services LLC reserves the right to pursue collections for the balance owed, including any additional fees incurred during the collection process.',
-    "Premier Janitorial Services LLC will notify the client within 2 hours of any key loss, property damage, or security incident at the client's facility.",
-    'This agreement shall be governed by the laws of the State of Washington.',
+export const CLIENT_QUOTE = {
+  // Price lock: client sees exact price -/+ this percent.
+  lockPercent: 0.15,
+
+  // Range ends are rounded to the nearest this many dollars.
+  roundTo: 25,
+
+  // Condition assumed for every client quote (confirmed later from video).
+  defaultCondition: 'normal',
+
+  // Frequency used when the client picks "Not sure yet".
+  defaultFrequency: '3x_week',
+
+  // Trash bins AND recycling bins estimated per this many sq ft (each).
+  // e.g. 500 → a 6,000 sq ft space = 12 trash + 12 recycling bins.
+  sqftPerBin: 500,
+
+  // Floor mix answers → share of total sq ft that is carpet.
+  // `short` is the wording shown on the price screen and the PDF.
+  floorMix: [
+    { id: 'mostly_carpet', label: 'Mostly carpet',                       short: 'mostly carpet',     blurb: 'Offices, cubicles, carpeted rooms', carpetShare: 0.8 },
+    { id: 'half',          label: 'About half carpet, half hard floor',  short: 'carpet + hard floor', blurb: 'A mix of both',                   carpetShare: 0.5 },
+    { id: 'mostly_hard',   label: 'Mostly hard floor',                   short: 'mostly hard floor', blurb: 'Tile, VCT, concrete, LVP',          carpetShare: 0.2 },
   ],
 
-  additionalServicesText:
-    'Floor stripping & waxing, carpet cleaning, electrostatic disinfection ' +
-    'spray, window washing, and post-construction cleanup.',
+  // Size ranges for clients who don't know exact square footage.
+  // `sqft` = the value priced; low/high widen the shown range.
+  sizeRanges: [
+    { id: 'xs', label: 'Under 2,500 sq ft',       sqft: 1750,  low: 1000,  high: 2500 },
+    { id: 's',  label: '2,500 – 5,000 sq ft',     sqft: 3750,  low: 2500,  high: 5000 },
+    { id: 'm',  label: '5,000 – 10,000 sq ft',    sqft: 7500,  low: 5000,  high: 10000 },
+    { id: 'l',  label: '10,000 – 20,000 sq ft',   sqft: 15000, low: 10000, high: 20000 },
+    { id: 'xl', label: 'Over 20,000 sq ft',       sqft: null,  low: 20000, high: null },  // → review, no instant price
+  ],
+
+  // Frequencies offered as side-by-side cards on the price screen.
+  // The client's pick is always shown, plus its neighbors from this list.
+  cardFrequencies: ['1x_week', '2x_week', '3x_week', '5x_week', '7x_week'],
+
+  // Facility types offered to clients, with client-friendly labels.
+  // `id` must match a key in PRODUCTION_RATES; 'other' → review, no price.
+  facilityTypes: [
+    // One office choice for clients. Priced at the 'mixed_office' production
+    // rate (3,000 sq ft/hr) — the more conservative of the two office rates.
+    // Change the id to 'open_office' to price client offices at 3,500 sq ft/hr.
+    { id: 'mixed_office',   label: 'Admin Office' },
+    { id: 'medical_dental', label: 'Medical or Dental' },
+    { id: 'warehouse',      label: 'Warehouse' },
+    { id: 'retail',         label: 'Retail' },
+    { id: 'school',         label: 'School' },
+    { id: 'church',         label: 'Church' },
+    { id: 'other',          label: 'Something Else' },
+  ],
+
+  // Optional add-ons — shown to the client, quoted separately, never priced.
+  addOns: [
+    { id: 'strip_wax',        label: 'Floor strip & wax' },
+    { id: 'carpet_extract',   label: 'Carpet extraction' },
+    { id: 'windows',          label: 'Interior windows' },
+    { id: 'electrostatic',    label: 'Electrostatic disinfection' },
+    { id: 'post_construction', label: 'Post-construction cleanup' },
+  ],
+
+  // Months ahead offered for the start-month dropdown (service starts the
+  // first week of the chosen month).
+  startMonthsAhead: 3,
+
+  // Minimum monthly price. No range end is ever shown below this. The client
+  // never sees the word "minimum" — just a price at or above it.
+  minimumMonthly: 465,
+
+  // Add-ons that need eyes on the space: picking one skips instant pricing
+  // and sends the quote to review.
+  reviewAddOns: ['post_construction'],
 }

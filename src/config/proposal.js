@@ -42,6 +42,7 @@ export const ONE_TIME_RULES = {
   hourlyRate: 95,
   paymentTerms: 'Net 15 (within 15 days of the invoice date) after services are rendered',
   fixWithinHours: 24,
+  minTotal: 465, // floor price applies to one-time jobs too (Marcus, Dec 17 2026)
 }
 
 // Optional restroom supplies add-on (recurring only). Price is entered per

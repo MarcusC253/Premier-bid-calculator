@@ -83,6 +83,8 @@ export function buildProposal(state) {
       total,
       totalSuffix: '',
       optional: null,
+      minTotal: ONE_TIME_RULES.minTotal,
+      belowFloor: total > 0 && total < ONE_TIME_RULES.minTotal,
       terms: buildTerms({ kind, clientName: base.client.business, total, startLabel }),
     }
   }

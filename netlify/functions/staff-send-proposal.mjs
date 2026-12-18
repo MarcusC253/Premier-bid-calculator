@@ -32,7 +32,7 @@ export const handler = async (event) => {
   const proposal = buildProposal(state)
   if (!EMAIL_RE.test(proposal.client.email)) return json(400, { error: 'Client email is missing or invalid' })
   if (!(proposal.total > 0)) return json(400, { error: 'Proposal total is $0' })
-  if (proposal.belowFloor) return json(400, { error: `Price is below the $${proposal.minMonthly}/mo floor` })
+  if (proposal.belowFloor) return json(400, { error: `Price is below the $${proposal.minMonthly || proposal.minTotal} floor` })
 
   const id = newProposalId()
   const link = `${siteUrl(event)}/sign/${id}?t=${signLead(id)}`

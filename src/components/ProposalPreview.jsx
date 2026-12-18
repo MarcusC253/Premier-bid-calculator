@@ -72,8 +72,8 @@ export default function ProposalPreview({ proposal, formState, recurring, setRec
             <NumberInput value={recurring.priceOverride} onChange={(v) => setRecurring({ ...recurring, priceOverride: v })} placeholder={String(proposal.calculated)} suffix="$/mo" />
           </Field>
         )}
-        {isRecurring && proposal.belowFloor && (
-          <div className="text-sm text-red-700">Below the {money(proposal.minMonthly)}/mo floor price. Raise the price to send.</div>
+        {proposal.belowFloor && (
+          <div className="text-sm text-red-700">Below the {money(isRecurring ? proposal.minMonthly : proposal.minTotal)}{isRecurring ? '/mo' : ''} floor price. {isRecurring ? 'Raise the price' : 'Add hours, crew or extras'} to send.</div>
         )}
 
         <div className="grid grid-cols-2 gap-3">

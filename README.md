@@ -82,7 +82,7 @@ npm run preview
 ```js
 export const PRICING = {
   // ...
-  billableRate: 95.00,   // ← change this number, save, redeploy
+  billableRate: 75.00,   // ← change this number, save, redeploy
 }
 ```
 

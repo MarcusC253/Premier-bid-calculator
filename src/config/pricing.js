@@ -16,7 +16,7 @@ export const PRICING = {
   targetMargin: 0.35,              // 35%+
 
   // -------- The number that actually drives bids ---------------------------
-  billableRate: 95.00,             // $/hr
+  billableRate: 75.00,             // $/hr (Dec 20 2026: lowered from $95 at Marcus's request)
 
   // -------- Time-per-task (minutes) ----------------------------------------
   minutesPerRestroom: 6,

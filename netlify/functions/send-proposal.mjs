@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { computeClientQuote, upcomingStartMonths } from '../../src/lib/calculate.js'
-import { CLIENT_QUOTE, COMPANY } from '../../src/config/pricing.js'
+import { CLIENT_QUOTE, COMPANY, POST_CONSTRUCTION } from '../../src/config/pricing.js'
 import { buildProposalPdf } from '../lib/proposal-pdf.mjs'
 import { QUOTE_TAGS, addQuoteLead, tagQuoteContact } from '../lib/ghl.mjs'
 import { quoteStore } from '../lib/proposal-store.mjs'
@@ -37,6 +37,9 @@ export const handler = async (event) => {
   const answers = pick(body.answers, ['facility_type', 'sqft', 'size_range', 'floor_mix', 'restrooms', 'frequency'])
   answers.add_ons = Array.isArray(body.answers?.add_ons)
     ? body.answers.add_ons.filter(id => CLIENT_QUOTE.addOns.some(a => a.id === id))
+    : []
+  answers.pc_phases = Array.isArray(body.answers?.pc_phases)
+    ? body.answers.pc_phases.filter(id => POST_CONSTRUCTION.phases.some(p => p.id === id))
     : []
 
   // ---- Validate -------------------------------------------------------------
@@ -205,6 +208,7 @@ function proposalClientHtml({ contact, quote, link }) {
 <div style="font-size:11px;letter-spacing:1.5px;color:#506C90;font-weight:bold">ESTIMATED MONTHLY PRICE</div>
 <div style="font-family:Georgia,serif;font-size:28px;font-weight:bold;margin:6px 0">${dollars(quote.pick.low)} – ${dollars(quote.pick.high)}</div>
 <div style="font-size:13px;color:#324A6E">${esc(quote.pick.label)} · price locked within ±${Math.round(CLIENT_QUOTE.lockPercent * 100)}% pending your walkthrough</div></div>
+${quote.postConstruction ? `<div style="border:1px solid #DDE5EE;padding:14px 20px;margin:0 0 20px"><div style="font-size:11px;letter-spacing:1.5px;color:#506C90;font-weight:bold">POST-CONSTRUCTION CLEANUP · ONE-TIME</div><div style="font-family:Georgia,serif;font-size:22px;font-weight:bold;margin:6px 0">${dollars(quote.postConstruction.low)} – ${dollars(quote.postConstruction.high)}</div><div style="font-size:13px;color:#324A6E">${esc(quote.postConstruction.phases.map(p => p.label).join(' + '))}</div></div>` : ''}
 <p style="text-align:center;margin:28px 0"><a href="${esc(link)}" style="background:#0A1628;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:bold;font-size:15px;display:inline-block">Book my walkthrough</a></p>
 <p style="font-size:14px;line-height:1.5;color:#324A6E;margin:0">Next, we set up a short in-person walkthrough of your space, then send your final price and agreement to sign.<br><br>Have a question? Just reply to this email or call ${esc(COMPANY.phone)}.</p>`)
 }
@@ -231,6 +235,7 @@ ${r('Floors', answers.floor_mix)}
 ${r('Restrooms', answers.restrooms)}
 ${r('Frequency', quote.frequencyId ?? answers.frequency)}
 ${r('Add-ons', addOnLabels || 'none')}
+${quote.postConstruction ? r('Post-construction', `${quote.postConstruction.phases.map(p => `${p.label} $${p.perSqft}/sq ft`).join(' + ')} = ${dollars(quote.postConstruction.low)} – ${dollars(quote.postConstruction.high)} one-time (exact ${dollars(quote.postConstruction.exact)})`) : ''}
 ${r('Start month', startMonthLabel || 'no preference')}
 ${r('GoHighLevel', !ghl ? 'not tried' : !ghl.ok ? `NOT added: ${ghl.note}` : ghl.opportunityId ? 'contact + deal in Quote Requested' : `contact added, no deal (${ghl.note})`)}
 </table>`)

@@ -9,7 +9,7 @@
 import { useMemo, useState } from 'react'
 import ProgressBar from '../components/ProgressBar'
 import { ChoiceCard, CheckCard, Field, TextInput, NumberInput } from '../components/Inputs'
-import { CLIENT_QUOTE, COMPANY, FREQUENCIES } from '../config/pricing'
+import { CLIENT_QUOTE, COMPANY, FREQUENCIES, POST_CONSTRUCTION } from '../config/pricing'
 import { computeClientQuote, formatWholeDollars, upcomingStartMonths } from '../lib/calculate'
 
 const QUESTION_COUNT = 6
@@ -22,6 +22,7 @@ const initialAnswers = {
   restrooms: '',
   frequency: '',
   add_ons: [],
+  pc_phases: [...POST_CONSTRUCTION.defaultPhases],
 }
 
 const initialContact = {
@@ -381,7 +382,7 @@ function QAddOns({ answers, set }) {
   return (
     <Question
       title="Any extra services?"
-      help="Optional. Quoted separately, not included in your monthly price. Pick any you're interested in and we'll follow up."
+      help="Optional. Not included in your monthly price. Post-construction cleanup gets an instant one-time price; we follow up on the others."
     >
       <div className="space-y-2">
         {CLIENT_QUOTE.addOns.map((a) => (
@@ -390,7 +391,32 @@ function QAddOns({ answers, set }) {
             checked={answers.add_ons.includes(a.id)}
             onChange={(on) => toggle(a.id, on)}
             label={a.label}
-          />
+          >
+            {a.id === 'post_construction' && (
+              <div className="space-y-2">
+                <div className="text-xs text-navy-500">Which cleans do you need? Pick one or more.</div>
+                {POST_CONSTRUCTION.phases.map((p) => {
+                  const on = answers.pc_phases.includes(p.id)
+                  return (
+                    <label key={p.id} className="flex items-start gap-2 text-sm cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={on}
+                        onChange={(e) => set({
+                          pc_phases: e.target.checked
+                            ? [...answers.pc_phases, p.id]
+                            : answers.pc_phases.filter((x) => x !== p.id),
+                        })}
+                      />
+                      <span><span className="font-medium text-ink">{p.label}</span>
+                        <span className="block text-xs text-navy-400">{p.blurb}</span></span>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+          </CheckCard>
         ))}
       </div>
     </Question>
@@ -480,11 +506,21 @@ function PriceScreen({ quote, answers, set }) {
         <p className="mt-2 text-xs text-navy-400">Every option includes the full scope of work. Tap one to switch.</p>
       </div>
 
+      {quote.postConstruction && (
+        <div className="rounded-lg border border-navy-200 bg-white px-4 py-3 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.16em] text-navy-400">Post-construction cleanup · one-time</div>
+          <div className="font-display text-2xl font-semibold text-ink">
+            {formatWholeDollars(quote.postConstruction.low)} – {formatWholeDollars(quote.postConstruction.high)}
+          </div>
+          <div className="text-sm text-navy-500">{quote.postConstruction.phases.map((p) => p.label).join(' + ')}</div>
+        </div>
+      )}
+
       <p className="text-xs text-navy-400 leading-relaxed">
         Your final price stays within ±{lockPct}% unless the space is very different from what you entered (for
         example, square footage off by more than 15%). If that happens, we'll send an updated quote before anything
         is billed.
-        {answers.add_ons.length > 0 && ' Extra services you picked are quoted separately.'}
+        {answers.add_ons.some((id) => id !== 'post_construction') && ' Other extra services you picked are quoted separately.'}
       </p>
     </div>
   )
@@ -617,6 +653,7 @@ async function backupToNetlifyForms({ answers, contact, quote }) {
     restrooms: String(answers.restrooms),
     frequency: quote?.frequencyId ?? answers.frequency,
     add_ons: answers.add_ons.join(', '),
+    post_construction: quote?.postConstruction ? `${quote.postConstruction.phases.map((p) => p.id).join('+')} ${quote.postConstruction.low}-${quote.postConstruction.high}` : '',
     needs_review: quote?.needsReview ? 'yes' : 'no',
     review_reason: quote?.reviewReason ?? '',
     price_low: pick ? String(pick.low) : '',

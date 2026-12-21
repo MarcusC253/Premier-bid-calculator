@@ -107,8 +107,11 @@ export default function App() {
     if (s === 'frequency' && !facility.frequency) e.frequency = 'Pick a frequency'
     if (s === 'onetime') {
       if (!oneTime.title?.trim()) e.title = 'Required'
-      if (!(Number(oneTime.crew) > 0)) e.crew = 'Required'
-      if (!(Number(oneTime.hours) > 0)) e.hours = 'Required'
+      // Crew x hours is optional when the job is priced as post-construction (per sq ft).
+      const pcPriced = oneTime.pc?.on && Number(oneTime.pc.sqft) > 0 && oneTime.pc.phases?.length
+      if (!pcPriced && !(Number(oneTime.crew) > 0)) e.crew = 'Required'
+      if (!pcPriced && !(Number(oneTime.hours) > 0)) e.hours = 'Required'
+      if (oneTime.pc?.on && !(Number(oneTime.pc.sqft) > 0)) e.pc = 'Enter the square footage'
     }
     if (s === 'onetime_scope' && !Object.values(oneTime.scope || {}).some(Boolean)) {
       e.scope = 'Check at least one block'

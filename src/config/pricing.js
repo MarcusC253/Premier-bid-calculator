@@ -287,6 +287,22 @@ export const CLIENT_QUOTE = {
   minimumMonthly: 465,
 
   // Add-ons that need eyes on the space: picking one skips instant pricing
-  // and sends the quote to review.
-  reviewAddOns: ['post_construction'],
+  // and sends the quote to review. (Post-construction now has its own price below.)
+  reviewAddOns: [],
+}
+
+// ============================================================================
+// Post-construction cleaning — ONE-TIME price per sq ft, per phase.
+// Same rates in the client quote and the staff app (Marcus, Dec 21 2026).
+// Total never goes below the one-time floor ($465).
+// ============================================================================
+
+export const POST_CONSTRUCTION = {
+  phases: [
+    { id: 'rough',    label: 'Rough clean',    perSqft: 0.40, blurb: 'Debris, dust and leftovers removed while trades finish up' },
+    { id: 'standard', label: 'Standard clean', perSqft: 0.35, blurb: 'Full top-to-bottom clean once construction is done' },
+    { id: 'final',    label: 'Final clean',    perSqft: 0.30, blurb: 'Move-in ready detail clean and touch-ups' },
+  ],
+  defaultPhases: ['final'],
+  minTotal: 465,
 }

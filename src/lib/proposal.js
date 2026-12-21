@@ -5,7 +5,7 @@
 
 import { FACILITY_AREAS, FACILITY_TYPES, FREQUENCIES } from '../config/pricing.js'
 import { ONE_TIME_RULES, ONE_TIME_SCOPE, RECURRING_RULES, buildTerms, APPLIANCE_ADDONS } from '../config/proposal.js'
-import { computeBid, formatLongDate } from './calculate.js'
+import { computeBid, formatLongDate, postConstructionPrice } from './calculate.js'
 
 const FREQ_TAG = { EV: 'EV', M: 'M', Q: 'Q' }
 
@@ -62,6 +62,12 @@ export function buildProposal(state) {
     const crew = Number(o.crew) || 0
     const items = []
     if (labor > 0) items.push({ label: `${o.title || 'Cleaning service'}, ${crew}-person crew`, amount: labor })
+    if (o.pc?.on) {
+      const n = Number(o.pc.sqft) || 0
+      for (const l of postConstructionPrice(n, o.pc.phases).lines) {
+        if (l.amount > 0) items.push({ label: `Post-construction ${l.label.toLowerCase()}, ${n.toLocaleString('en-US')} sq ft`, amount: l.amount })
+      }
+    }
     for (const x of o.extras || []) {
       if (x.label?.trim() && Number(x.price) > 0) items.push({ label: x.label.trim(), amount: round2(x.price) })
     }

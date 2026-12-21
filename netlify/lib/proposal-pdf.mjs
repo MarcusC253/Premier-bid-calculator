@@ -17,7 +17,7 @@ const PAGE_W = 612, PAGE_H = 792, M = 54 // letter, 0.75in margins
 
 // Which areas go in the proposal's scope of work, by facility type.
 const DEFAULT_AREAS = {
-  open_office:    ['lobby', 'offices', 'restrooms', 'breakroom', 'hallways'],
+  open_office:    ['lobby', 'offices', 'restrooms', 'breakroom', 'conference', 'hallways'],
   mixed_office:   ['lobby', 'offices', 'restrooms', 'breakroom', 'conference', 'hallways'],
   medical_dental: ['lobby', 'offices', 'restrooms', 'breakroom', 'hallways'],
   warehouse:      ['offices', 'restrooms', 'breakroom', 'hallways'],
@@ -145,7 +145,18 @@ export async function buildProposalPdf({ leadId, contact, answers, quote, accept
   para(acceptLink, { size: 7.5, color: NAVY })
 
   // ---- Extra services ---------------------------------------------------------
+  const pc = quote.postConstruction
+  if (pc) {
+    heading('Post-construction cleanup (one-time)')
+    ensure(16)
+    text(pc.phases.map(p => p.label).join(' + '), { y: y - 10, size: 10 })
+    right(`${money(pc.low)} – ${money(pc.high)} one-time`, y - 10, 10, fonts.sans, INK)
+    y -= 16
+    para('Billed once, separate from the monthly price. Confirmed at your walkthrough.', { size: 8.5, color: NAVY })
+  }
+
   const addOns = (answers.add_ons || [])
+    .filter(id => !(pc && id === 'post_construction'))
     .map(id => CLIENT_QUOTE.addOns.find(a => a.id === id)?.label).filter(Boolean)
   if (addOns.length) {
     heading('Extra services you asked about')

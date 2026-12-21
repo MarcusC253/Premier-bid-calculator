@@ -11,6 +11,7 @@ import {
   FACILITY_TYPES,
   FACILITY_AREAS,
   CLIENT_QUOTE,
+  POST_CONSTRUCTION,
 } from '../config/pricing.js'
 
 /**
@@ -274,9 +275,25 @@ export function computeClientQuote(answers) {
     ...priceFor(id),
   }))
 
+  // ---- Post-construction (one-time, priced per sq ft per phase) -------------
+  let postConstruction = null
+  if ((answers.add_ons || []).includes('post_construction')) {
+    const phases = postConstructionPhases(answers.pc_phases)
+    const exact = postConstructionPrice(sqftUsed, phases).total
+    const lo = sqftIsEstimate ? postConstructionPrice(range.low, phases).total : exact * (1 - cfg.lockPercent)
+    const hi = sqftIsEstimate ? postConstructionPrice(range.high, phases).total : exact * (1 + cfg.lockPercent)
+    postConstruction = {
+      phases: postConstructionPrice(sqftUsed, phases).lines,
+      exact,
+      low: Math.max(roundDown(lo, cfg.roundTo), POST_CONSTRUCTION.minTotal),
+      high: Math.max(roundUp(hi, cfg.roundTo), POST_CONSTRUCTION.minTotal),
+    }
+  }
+
   return {
     needsReview: false,
     reviewReason: null,
+    postConstruction,
     frequencyId,
     frequencyAssumed,
     sqftUsed,
@@ -316,4 +333,26 @@ export function upcomingStartMonths(n = CLIENT_QUOTE.startMonthsAhead, from = ne
     })
   }
   return out
+}
+
+// ---------------------------------------------------------------------------
+// Post-construction: one-time, per sq ft per phase (POST_CONSTRUCTION in pricing.js).
+// Used by the client quote AND the staff app's one-time job, so numbers match.
+// ---------------------------------------------------------------------------
+
+/** Keeps only known phase ids, in rough → standard → final order. Empty → default. */
+export function postConstructionPhases(ids) {
+  const want = Array.isArray(ids) ? ids : []
+  const kept = POST_CONSTRUCTION.phases.filter(p => want.includes(p.id)).map(p => p.id)
+  return kept.length ? kept : POST_CONSTRUCTION.defaultPhases
+}
+
+/** { lines: [{ id, label, perSqft, amount }], subtotal, total } — total has the $465 floor. */
+export function postConstructionPrice(sqft, phaseIds) {
+  const n = Number(sqft) || 0
+  const lines = POST_CONSTRUCTION.phases
+    .filter(p => (phaseIds || []).includes(p.id))
+    .map(p => ({ id: p.id, label: p.label, perSqft: p.perSqft, amount: round(n * p.perSqft, 2) }))
+  const subtotal = round(lines.reduce((s, l) => s + l.amount, 0), 2)
+  return { lines, subtotal, total: lines.length ? Math.max(subtotal, POST_CONSTRUCTION.minTotal) : 0 }
 }

@@ -126,7 +126,7 @@ async function stepProposal(body, { contact, answers, quote, addOnLabels, startM
     return json(200, { ok: true, leadId, needsReview: true })
   }
 
-  const link = acceptUrl(leadId)
+  const link = acceptUrl(leadId, event)
   const pdfBytes = await buildProposalPdf({ leadId, contact, answers, quote, acceptLink: link, startMonthLabel })
   const sent = await sendEmail({
     to: contact.contact_email,

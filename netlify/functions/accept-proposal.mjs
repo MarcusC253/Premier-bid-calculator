@@ -15,7 +15,7 @@ export const handler = async (event) => {
   if (process.env.CLIENT_QUOTE_ENABLED !== 'true') return { statusCode: 404, body: 'Not found' }
   const { id, t } = event.queryStringParameters || {}
   if (!verifyLead(id, t)) {
-    return redirect(`${siteUrl()}/quote/accepted?status=invalid`)
+    return redirect(`${siteUrl(event)}/quote/accepted?status=invalid`)
   }
 
   await logLead({ action: 'accept', id })
@@ -39,7 +39,7 @@ export const handler = async (event) => {
     console.error('Accept notify failed', err)
   }
 
-  return redirect(`${siteUrl()}/quote/accepted?id=${encodeURIComponent(id)}`)
+  return redirect(`${siteUrl(event)}/quote/accepted?id=${encodeURIComponent(id)}`)
 }
 
 function redirect(location) {

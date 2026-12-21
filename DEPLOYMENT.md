@@ -179,3 +179,18 @@ Set these in Netlify (Site configuration > Environment variables). Mark the secr
 | `STAFF_PROPOSAL_FROM` / `STAFF_PROPOSAL_REPLY_TO` | Optional. Default sender joinus@, replies to the GHL inbound address |
 
 New or changed variables only take effect after a fresh deploy.
+
+
+## Instant quote (/quote) and GoHighLevel
+
+Off until both Netlify env vars are `true`, then redeploy: `VITE_CLIENT_QUOTE_ENABLED` (page) and `CLIENT_QUOTE_ENABLED` (functions).
+
+Each quote adds the client to GoHighLevel:
+
+| When | What happens in GHL |
+|---|---|
+| Client enters contact info | Contact upserted, tag `instant quote` (+ `quote needs review` if no instant price). New deal "<Business> - instant quote" in stage **Quote Requested** if that stage exists (a contact's existing deal is never moved). |
+| Client gets the PDF by email | Tag `quote emailed` (trigger for the day 3 / day 7 follow-ups) |
+| Client taps "Book my walkthrough" | Tag `quote accepted` (stops the follow-ups; call to book the in-person walkthrough) |
+
+The owner alert email shows whether the GHL step worked.

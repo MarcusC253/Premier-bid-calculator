@@ -299,7 +299,7 @@ function QSize({ answers, set }) {
 
 function QFloors({ answers, set }) {
   return (
-    <Question title="What are the floors mostly?" help="Rough is fine. We'll confirm on your walkthrough video.">
+    <Question title="What are the floors mostly?" help="Rough is fine. We'll confirm it at your walkthrough.">
       <div className="space-y-2">
         {CLIENT_QUOTE.floorMix.map((m) => (
           <ChoiceCard
@@ -436,14 +436,14 @@ function PriceScreen({ quote, answers, set }) {
       </div>
 
       <p className="text-[15px] text-ink leading-relaxed">
-        Your price is locked within this range. We confirm the final number after a quick 2–4 minute video
-        walkthrough you record on your phone. No site visit, no sales pitch.
+        Your price is locked within this range. We confirm the final number after a short in-person
+        walkthrough of your space.
       </p>
 
       {quote.sqftIsEstimate && (
         <div className="text-sm text-navy-600 bg-navy-50 rounded-lg px-4 py-3">
           This range is wider because we don't have your exact square footage. Go back and add it for a
-          tighter estimate, or we'll confirm it from your walkthrough video.
+          tighter estimate, or we'll confirm it at your walkthrough.
         </div>
       )}
 
@@ -553,7 +553,7 @@ function DoneScreen({ contact, quote }) {
       <p className="text-[15px] text-navy-600 leading-relaxed max-w-sm mx-auto">
         {quote?.needsReview
           ? `We'll reach out to ${contact.contact_email} within one business day with your quote.`
-          : `It's on its way to ${contact.contact_email}. Ready to get started? Tap "Accept & start onboarding" in the email and we'll walk you through a quick video tour of your space.`}
+          : `It's on its way to ${contact.contact_email}. Ready to get started? Tap "Book my walkthrough" in the email and we'll call to set a time.`}
       </p>
       <p className="text-sm text-navy-400">
         Questions? Call {COMPANY.phone}
@@ -567,12 +567,12 @@ function AcceptedScreen() {
   return (
     <div className="space-y-4 animate-fade-up text-center py-4">
       <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
-        {invalid ? "That link didn't work" : "You're all set. Welcome to Premier."}
+        {invalid ? "That link didn't work" : "Thanks! Let's book your walkthrough."}
       </h2>
       <p className="text-[15px] text-navy-600 leading-relaxed max-w-sm mx-auto">
         {invalid
           ? `Please call us at ${COMPANY.phone} or reply to your proposal email and we'll get you started.`
-          : "We've been notified and will reach out within one business day with simple instructions for your 2–4 minute video walkthrough and a time for your access setup call."}
+          : "We've been notified and will call you within one business day to set a time for your in-person walkthrough."}
       </p>
       <p className="text-sm text-navy-400">Questions? Call {COMPANY.phone}</p>
     </div>

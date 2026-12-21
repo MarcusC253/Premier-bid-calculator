@@ -110,3 +110,82 @@ export async function markProposalWon({ opportunityId }) {
     return { ok: false, note: String(err.message || err).slice(0, 300) }
   }
 }
+
+// ============================================================================
+// Customer instant quote (/quote)
+//   lead step:      upsert contact + tag "instant quote" (+ "quote needs review"),
+//                   new deal in stage "Quote Requested" if that stage exists.
+//   proposal step:  tag "quote emailed"  (starts the day 3 / day 7 follow-ups)
+//   accept button:  tag "quote accepted" (stops them; book the walkthrough)
+// Never moves a deal the contact already has (it may be a live proposal).
+// ============================================================================
+
+export const QUOTE_TAGS = {
+  lead: 'instant quote',
+  review: 'quote needs review',
+  emailed: 'quote emailed',
+  accepted: 'quote accepted',
+}
+
+export async function addQuoteLead({ contact, needsReview, value }) {
+  if (!env('GHL_API_KEY')) return { ok: false, note: 'GHL_API_KEY not set' }
+  try {
+    const parts = (contact.contact_name || '').trim().split(/\s+/)
+    const { contact: c } = await ghl('/contacts/upsert', {
+      method: 'POST',
+      body: {
+        locationId: location(),
+        firstName: parts[0] || '',
+        lastName: parts.slice(1).join(' '),
+        email: contact.contact_email,
+        phone: contact.contact_phone || undefined,
+        companyName: contact.business_name || undefined,
+        address1: contact.site_address || undefined,
+        dnd: false,
+        source: 'Instant quote',
+      },
+    })
+    const contactId = c?.id
+    await addTags(contactId, needsReview ? [QUOTE_TAGS.lead, QUOTE_TAGS.review] : [QUOTE_TAGS.lead])
+
+    let opportunityId = null
+    let note = ''
+    try {
+      const { pipelineId, stageId } = await findStage('Quote Requested')
+      const { opportunity } = await ghl('/opportunities/', {
+        method: 'POST',
+        body: {
+          locationId: location(), contactId, pipelineId, pipelineStageId: stageId, status: 'open',
+          name: `${contact.business_name} - instant quote`, monetaryValue: value || 0,
+        },
+      })
+      opportunityId = opportunity?.id
+    } catch (err) {
+      // No "Quote Requested" stage yet, or the contact already has a deal: leave deals alone.
+      note = err.body?.code === 'OPPORTUNITY_NO_DUPLICATE'
+        ? 'Contact already has a deal; left it as it is'
+        : String(err.message || err).slice(0, 200)
+    }
+    return { ok: true, contactId, opportunityId, note }
+  } catch (err) {
+    console.error('GHL quote lead failed', err)
+    return { ok: false, note: String(err.message || err).slice(0, 300) }
+  }
+}
+
+export async function tagQuoteContact(contactId, tag) {
+  if (!env('GHL_API_KEY')) return { ok: false, note: 'GHL_API_KEY not set' }
+  if (!contactId) return { ok: false, note: 'No GHL contact saved with this lead' }
+  try {
+    await addTags(contactId, [tag])
+    return { ok: true }
+  } catch (err) {
+    console.error('GHL tag failed', err)
+    return { ok: false, note: String(err.message || err).slice(0, 300) }
+  }
+}
+
+async function addTags(contactId, tags) {
+  if (!contactId) throw new Error('GHL upsert returned no contact id')
+  await ghl(`/contacts/${contactId}/tags`, { method: 'POST', body: { tags } })
+}

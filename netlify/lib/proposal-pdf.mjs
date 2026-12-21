@@ -17,7 +17,7 @@ const PAGE_W = 612, PAGE_H = 792, M = 54 // letter, 0.75in margins
 
 // Which areas go in the proposal's scope of work, by facility type.
 const DEFAULT_AREAS = {
-  open_office:    ['lobby', 'offices', 'restrooms', 'breakroom', 'hallways'],
+  open_office:    ['lobby', 'offices', 'restrooms', 'breakroom', 'conference', 'hallways'],
   mixed_office:   ['lobby', 'offices', 'restrooms', 'breakroom', 'conference', 'hallways'],
   medical_dental: ['lobby', 'offices', 'restrooms', 'breakroom', 'hallways'],
   warehouse:      ['offices', 'restrooms', 'breakroom', 'hallways'],
@@ -102,7 +102,7 @@ export async function buildProposalPdf({ leadId, contact, answers, quote, accept
   text(`${money(pick.low)} – ${money(pick.high)}`, { x: M + 20, y: y - 52, size: 26, font: fonts.serif })
   text(`${pick.label}  ·  ${quote.sqftIsEstimate ? 'about ' : ''}${quote.sqftUsed.toLocaleString('en-US')} sq ft${floorLabel ? `, ${floorLabel}` : ''}  ·  ${facilityLabel}  ·  ${answers.restrooms} restroom${Number(answers.restrooms) === 1 ? '' : 's'}`,
     { x: M + 20, y: y - 72, size: 9.5, color: NAVY })
-  text(`Price locked within ±${Math.round(CLIENT_QUOTE.lockPercent * 100)}% pending video walkthrough confirmation.`,
+  text(`Price locked within ±${Math.round(CLIENT_QUOTE.lockPercent * 100)}% pending your walkthrough.`,
     { x: M + 20, y: y - 90, size: 9.5, font: fonts.bold })
   y -= boxH + 8
   para(
@@ -125,12 +125,12 @@ export async function buildProposalPdf({ leadId, contact, answers, quote, accept
   // ---- Next steps -------------------------------------------------------------
   heading('How to get started')
   const steps = [
-    'Accept this proposal using the button in your email or the link below.',
-    'Record a quick 2–4 minute video walkthrough of your space on your phone. We will send simple instructions.',
-    'We confirm your final price and set up building access with you on a short video call.',
+    'Tap "Book my walkthrough" in your email, or use the link below.',
+    'We call you within one business day to set a time for a short in-person walkthrough of your space.',
+    'After the walkthrough we send your final price and service agreement to review and sign.',
     startMonthLabel
-      ? `Your first clean is scheduled for the first week of ${startMonthLabel}.`
-      : 'Your first clean is scheduled for the first week of the month you choose.',
+      ? `We plan your first clean for the first week of ${startMonthLabel}.`
+      : 'We plan your first clean for the first week of the month you choose.',
   ]
   steps.forEach((s, i) => {
     ensure(28)
@@ -140,12 +140,23 @@ export async function buildProposalPdf({ leadId, contact, answers, quote, accept
   })
   ensure(30)
   y -= 4
-  text('Accept online:', { y: y - 10, size: 9, font: fonts.bold })
+  text('Book your walkthrough online:', { y: y - 10, size: 9, font: fonts.bold })
   y -= 14
   para(acceptLink, { size: 7.5, color: NAVY })
 
   // ---- Extra services ---------------------------------------------------------
+  const pc = quote.postConstruction
+  if (pc) {
+    heading('Post-construction cleanup (one-time)')
+    ensure(16)
+    text(pc.phases.map(p => p.label).join(' + '), { y: y - 10, size: 10 })
+    right(`${money(pc.low)} – ${money(pc.high)} one-time`, y - 10, 10, fonts.sans, INK)
+    y -= 16
+    para('Billed once, separate from the monthly price. Confirmed at your walkthrough.', { size: 8.5, color: NAVY })
+  }
+
   const addOns = (answers.add_ons || [])
+    .filter(id => !(pc && id === 'post_construction'))
     .map(id => CLIENT_QUOTE.addOns.find(a => a.id === id)?.label).filter(Boolean)
   if (addOns.length) {
     heading('Extra services you asked about')

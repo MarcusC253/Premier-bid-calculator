@@ -16,7 +16,7 @@ export const PRICING = {
   targetMargin: 0.35,              // 35%+
 
   // -------- The number that actually drives bids ---------------------------
-  billableRate: 95.00,             // $/hr
+  billableRate: 75.00,             // $/hr
 
   // -------- Time-per-task (minutes) ----------------------------------------
   minutesPerRestroom: 6,
@@ -203,7 +203,7 @@ export const FACILITY_AREAS = [
 export const AGREEMENT = {
   insuranceText:
     'Premier Janitorial Services LLC maintains $2,000,000 general liability ' +
-    'coverage and a $50,000 janitorial bond. Certificates of insurance are ' +
+    'coverage and a $10,000 janitorial bond. Certificates of insurance are ' +
     'available upon request.',
 }
 
@@ -223,7 +223,7 @@ export const CLIENT_QUOTE = {
   // Range ends are rounded to the nearest this many dollars.
   roundTo: 25,
 
-  // Condition assumed for every client quote (confirmed later from video).
+  // Condition assumed for every client quote (confirmed at the walkthrough).
   defaultCondition: 'normal',
 
   // Frequency used when the client picks "Not sure yet".
@@ -258,10 +258,9 @@ export const CLIENT_QUOTE = {
   // Facility types offered to clients, with client-friendly labels.
   // `id` must match a key in PRODUCTION_RATES; 'other' → review, no price.
   facilityTypes: [
-    // One office choice for clients. Priced at the 'mixed_office' production
-    // rate (3,000 sq ft/hr) — the more conservative of the two office rates.
-    // Change the id to 'open_office' to price client offices at 3,500 sq ft/hr.
-    { id: 'mixed_office',   label: 'Admin Office' },
+    // One office choice for clients, priced the same as the staff app's
+    // "Office" (open_office, 3,500 sq ft/hr). Marcus, Dec 21 2026: they match.
+    { id: 'open_office',    label: 'Office' },
     { id: 'medical_dental', label: 'Medical or Dental' },
     { id: 'warehouse',      label: 'Warehouse' },
     { id: 'retail',         label: 'Retail' },
@@ -288,6 +287,22 @@ export const CLIENT_QUOTE = {
   minimumMonthly: 465,
 
   // Add-ons that need eyes on the space: picking one skips instant pricing
-  // and sends the quote to review.
-  reviewAddOns: ['post_construction'],
+  // and sends the quote to review. (Post-construction now has its own price below.)
+  reviewAddOns: [],
+}
+
+// ============================================================================
+// Post-construction cleaning — ONE-TIME price per sq ft, per phase.
+// Same rates in the client quote and the staff app (Marcus, Dec 21 2026).
+// Total never goes below the one-time floor ($465).
+// ============================================================================
+
+export const POST_CONSTRUCTION = {
+  phases: [
+    { id: 'rough',    label: 'Rough clean',    perSqft: 0.40, blurb: 'Debris, dust and leftovers removed while trades finish up' },
+    { id: 'standard', label: 'Standard clean', perSqft: 0.35, blurb: 'Full top-to-bottom clean once construction is done' },
+    { id: 'final',    label: 'Final clean',    perSqft: 0.30, blurb: 'Move-in ready detail clean and touch-ups' },
+  ],
+  defaultPhases: ['final'],
+  minTotal: 465,
 }

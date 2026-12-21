@@ -20,7 +20,7 @@ export const PROPOSAL_COMPANY = {
 
 export const INSURANCE_TERM =
   'Premier Janitorial Services LLC carries $2,000,000 general liability coverage and a ' +
-  '$50,000 janitorial bond. A certificate of insurance is available on request.'
+  '$10,000 janitorial bond. A certificate of insurance is available on request.'
 
 export const DUSTING_TERM = 'Dusting is limited to surfaces 12 feet or lower.'
 
@@ -39,7 +39,7 @@ export const RECURRING_RULES = {
 
 // One-time jobs: billable labor rate and payment terms.
 export const ONE_TIME_RULES = {
-  hourlyRate: 95,
+  hourlyRate: 75,
   paymentTerms: 'Net 15 (within 15 days of the invoice date) after services are rendered',
   fixWithinHours: 24,
   minTotal: 465, // floor price applies to one-time jobs too (Marcus, Dec 17 2026)

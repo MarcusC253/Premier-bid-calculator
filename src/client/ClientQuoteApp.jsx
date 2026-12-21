@@ -9,7 +9,7 @@
 import { useMemo, useState } from 'react'
 import ProgressBar from '../components/ProgressBar'
 import { ChoiceCard, CheckCard, Field, TextInput, NumberInput } from '../components/Inputs'
-import { CLIENT_QUOTE, COMPANY, FREQUENCIES } from '../config/pricing'
+import { CLIENT_QUOTE, COMPANY, FREQUENCIES, POST_CONSTRUCTION } from '../config/pricing'
 import { computeClientQuote, formatWholeDollars, upcomingStartMonths } from '../lib/calculate'
 
 const QUESTION_COUNT = 6
@@ -22,6 +22,7 @@ const initialAnswers = {
   restrooms: '',
   frequency: '',
   add_ons: [],
+  pc_phases: [...POST_CONSTRUCTION.defaultPhases],
 }
 
 const initialContact = {
@@ -299,7 +300,7 @@ function QSize({ answers, set }) {
 
 function QFloors({ answers, set }) {
   return (
-    <Question title="What are the floors mostly?" help="Rough is fine. We'll confirm on your walkthrough video.">
+    <Question title="What are the floors mostly?" help="Rough is fine. We'll confirm it at your walkthrough.">
       <div className="space-y-2">
         {CLIENT_QUOTE.floorMix.map((m) => (
           <ChoiceCard
@@ -381,7 +382,7 @@ function QAddOns({ answers, set }) {
   return (
     <Question
       title="Any extra services?"
-      help="Optional. Quoted separately, not included in your monthly price. Pick any you're interested in and we'll follow up."
+      help="Optional. Not included in your monthly price. Post-construction cleanup gets an instant one-time price; we follow up on the others."
     >
       <div className="space-y-2">
         {CLIENT_QUOTE.addOns.map((a) => (
@@ -390,7 +391,32 @@ function QAddOns({ answers, set }) {
             checked={answers.add_ons.includes(a.id)}
             onChange={(on) => toggle(a.id, on)}
             label={a.label}
-          />
+          >
+            {a.id === 'post_construction' && (
+              <div className="space-y-2">
+                <div className="text-xs text-navy-500">Which cleans do you need? Pick one or more.</div>
+                {POST_CONSTRUCTION.phases.map((p) => {
+                  const on = answers.pc_phases.includes(p.id)
+                  return (
+                    <label key={p.id} className="flex items-start gap-2 text-sm cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={on}
+                        onChange={(e) => set({
+                          pc_phases: e.target.checked
+                            ? [...answers.pc_phases, p.id]
+                            : answers.pc_phases.filter((x) => x !== p.id),
+                        })}
+                      />
+                      <span><span className="font-medium text-ink">{p.label}</span>
+                        <span className="block text-xs text-navy-400">{p.blurb}</span></span>
+                    </label>
+                  )
+                })}
+              </div>
+            )}
+          </CheckCard>
         ))}
       </div>
     </Question>
@@ -436,14 +462,14 @@ function PriceScreen({ quote, answers, set }) {
       </div>
 
       <p className="text-[15px] text-ink leading-relaxed">
-        Your price is locked within this range. We confirm the final number after a quick 2–4 minute video
-        walkthrough you record on your phone. No site visit, no sales pitch.
+        Your price is locked within this range. We confirm the final number after a short in-person
+        walkthrough of your space.
       </p>
 
       {quote.sqftIsEstimate && (
         <div className="text-sm text-navy-600 bg-navy-50 rounded-lg px-4 py-3">
           This range is wider because we don't have your exact square footage. Go back and add it for a
-          tighter estimate, or we'll confirm it from your walkthrough video.
+          tighter estimate, or we'll confirm it at your walkthrough.
         </div>
       )}
 
@@ -480,11 +506,21 @@ function PriceScreen({ quote, answers, set }) {
         <p className="mt-2 text-xs text-navy-400">Every option includes the full scope of work. Tap one to switch.</p>
       </div>
 
+      {quote.postConstruction && (
+        <div className="rounded-lg border border-navy-200 bg-white px-4 py-3 space-y-1">
+          <div className="text-[11px] uppercase tracking-[0.16em] text-navy-400">Post-construction cleanup · one-time</div>
+          <div className="font-display text-2xl font-semibold text-ink">
+            {formatWholeDollars(quote.postConstruction.low)} – {formatWholeDollars(quote.postConstruction.high)}
+          </div>
+          <div className="text-sm text-navy-500">{quote.postConstruction.phases.map((p) => p.label).join(' + ')}</div>
+        </div>
+      )}
+
       <p className="text-xs text-navy-400 leading-relaxed">
         Your final price stays within ±{lockPct}% unless the space is very different from what you entered (for
         example, square footage off by more than 15%). If that happens, we'll send an updated quote before anything
         is billed.
-        {answers.add_ons.length > 0 && ' Extra services you picked are quoted separately.'}
+        {answers.add_ons.some((id) => id !== 'post_construction') && ' Other extra services you picked are quoted separately.'}
       </p>
     </div>
   )
@@ -553,7 +589,7 @@ function DoneScreen({ contact, quote }) {
       <p className="text-[15px] text-navy-600 leading-relaxed max-w-sm mx-auto">
         {quote?.needsReview
           ? `We'll reach out to ${contact.contact_email} within one business day with your quote.`
-          : `It's on its way to ${contact.contact_email}. Ready to get started? Tap "Accept & start onboarding" in the email and we'll walk you through a quick video tour of your space.`}
+          : `It's on its way to ${contact.contact_email}. Ready to get started? Tap "Book my walkthrough" in the email and we'll call to set a time.`}
       </p>
       <p className="text-sm text-navy-400">
         Questions? Call {COMPANY.phone}
@@ -567,12 +603,12 @@ function AcceptedScreen() {
   return (
     <div className="space-y-4 animate-fade-up text-center py-4">
       <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
-        {invalid ? "That link didn't work" : "You're all set. Welcome to Premier."}
+        {invalid ? "That link didn't work" : "Thanks! Let's book your walkthrough."}
       </h2>
       <p className="text-[15px] text-navy-600 leading-relaxed max-w-sm mx-auto">
         {invalid
           ? `Please call us at ${COMPANY.phone} or reply to your proposal email and we'll get you started.`
-          : "We've been notified and will reach out within one business day with simple instructions for your 2–4 minute video walkthrough and a time for your access setup call."}
+          : "We've been notified and will call you within one business day to set a time for your in-person walkthrough."}
       </p>
       <p className="text-sm text-navy-400">Questions? Call {COMPANY.phone}</p>
     </div>
@@ -617,6 +653,7 @@ async function backupToNetlifyForms({ answers, contact, quote }) {
     restrooms: String(answers.restrooms),
     frequency: quote?.frequencyId ?? answers.frequency,
     add_ons: answers.add_ons.join(', '),
+    post_construction: quote?.postConstruction ? `${quote.postConstruction.phases.map((p) => p.id).join('+')} ${quote.postConstruction.low}-${quote.postConstruction.high}` : '',
     needs_review: quote?.needsReview ? 'yes' : 'no',
     review_reason: quote?.reviewReason ?? '',
     price_low: pick ? String(pick.low) : '',

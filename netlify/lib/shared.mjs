@@ -62,8 +62,8 @@ export function verifyLead(id, token) {
   return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
-export function acceptUrl(id) {
-  return `${siteUrl()}/.netlify/functions/accept-proposal?id=${encodeURIComponent(id)}&t=${signLead(id)}`
+export function acceptUrl(id, event) {
+  return `${siteUrl(event)}/.netlify/functions/accept-proposal?id=${encodeURIComponent(id)}&t=${signLead(id)}`
 }
 
 /** Send one email through Resend. Returns { sent:false } when no API key. */

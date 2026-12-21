@@ -1,6 +1,8 @@
 import { Field, TextInput, DateInput, NumberInput, CheckCard } from './Inputs'
 import { APPLIANCE_ADDONS } from '../config/proposal'
 import { oneTimeLabor } from '../lib/proposal'
+import { POST_CONSTRUCTION } from '../config/pricing'
+import { postConstructionPrice } from '../lib/calculate'
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 
@@ -12,6 +14,9 @@ export default function StepOneTimeJob({ oneTime, setOneTime, schedule, setSched
   const labor = oneTimeLabor(oneTime)
   const extrasTotal = extras.reduce((s, x) => s + (Number(x.price) || 0), 0)
     + APPLIANCE_ADDONS.reduce((s, a) => s + (oneTime.appliances?.[a.id] ? a.price : 0), 0)
+  const pc = oneTime.pc || { on: false, sqft: '', phases: [...POST_CONSTRUCTION.defaultPhases] }
+  const setPc = (patch) => upd('pc')({ ...pc, ...patch })
+  const pcPrice = pc.on ? postConstructionPrice(pc.sqft, pc.phases).subtotal : 0
 
   return (
     <div className="space-y-5 animate-fade-up">
@@ -39,6 +44,20 @@ export default function StepOneTimeJob({ oneTime, setOneTime, schedule, setSched
         </div>
         <div className="text-sm text-navy-500">Labor: <span className="font-medium text-ink">{money(labor)}</span></div>
 
+        <CheckCard checked={!!pc.on} onChange={(c) => setPc({ on: c })} label="Post-construction cleanup (per sq ft)">
+          <div className="space-y-2">
+            <NumberInput value={pc.sqft} onChange={(v) => setPc({ sqft: v })} suffix="sq ft" />
+            {POST_CONSTRUCTION.phases.map((p) => (
+              <label key={p.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" checked={pc.phases.includes(p.id)}
+                  onChange={(e) => setPc({ phases: e.target.checked ? [...pc.phases, p.id] : pc.phases.filter((x) => x !== p.id) })} />
+                {p.label} (${p.perSqft.toFixed(2)}/sq ft)
+              </label>
+            ))}
+            <div className="text-sm text-navy-500">Post-construction: <span className="font-medium text-ink">{money(pcPrice)}</span></div>
+          </div>
+        </CheckCard>
+
         {APPLIANCE_ADDONS.map((a) => (
           <CheckCard key={a.id} checked={!!oneTime.appliances?.[a.id]}
             onChange={(c) => upd('appliances')({ ...(oneTime.appliances || {}), [a.id]: c })}
@@ -58,7 +77,7 @@ export default function StepOneTimeJob({ oneTime, setOneTime, schedule, setSched
             className="text-sm font-medium text-navy-500 hover:text-ink">+ Add an extra</button>
         </div>
         <div className="rounded-lg bg-navy-50 border border-navy-100 px-4 py-3 text-sm">
-          Total: <span className="font-semibold text-ink">{money(labor + extrasTotal)}</span>
+          Total: <span className="font-semibold text-ink">{money(labor + extrasTotal + pcPrice)}</span>
         </div>
       </div>
     </div>

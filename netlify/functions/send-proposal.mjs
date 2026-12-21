@@ -15,8 +15,10 @@
 // ============================================================================
 
 import { computeClientQuote, upcomingStartMonths } from '../../src/lib/calculate.js'
-import { CLIENT_QUOTE, COMPANY } from '../../src/config/pricing.js'
+import { CLIENT_QUOTE, COMPANY, POST_CONSTRUCTION } from '../../src/config/pricing.js'
 import { buildProposalPdf } from '../lib/proposal-pdf.mjs'
+import { QUOTE_TAGS, addQuoteLead, tagQuoteContact } from '../lib/ghl.mjs'
+import { quoteStore } from '../lib/proposal-store.mjs'
 import {
   acceptUrl, dollars, esc, json, logLead, newLeadId, notifyList, sendEmail, signLead, verifyLead,
 } from '../lib/shared.mjs'
@@ -36,6 +38,9 @@ export const handler = async (event) => {
   answers.add_ons = Array.isArray(body.answers?.add_ons)
     ? body.answers.add_ons.filter(id => CLIENT_QUOTE.addOns.some(a => a.id === id))
     : []
+  answers.pc_phases = Array.isArray(body.answers?.pc_phases)
+    ? body.answers.pc_phases.filter(id => POST_CONSTRUCTION.phases.some(p => p.id === id))
+    : []
 
   // ---- Validate -------------------------------------------------------------
   for (const k of ['contact_name', 'business_name', 'contact_email', 'contact_phone', 'site_address']) {
@@ -48,7 +53,7 @@ export const handler = async (event) => {
   const quote = computeClientQuote(answers)
   const startMonthLabel = upcomingStartMonths(12).find(m => m.value === contact.start_month)?.label || ''
   const addOnLabels = answers.add_ons.map(id => CLIENT_QUOTE.addOns.find(a => a.id === id)?.label).join(', ')
-  const ctx = { contact, answers, quote, addOnLabels, startMonthLabel }
+  const ctx = { contact, answers, quote, addOnLabels, startMonthLabel, event }
 
   try {
     if (body.step === 'proposal') return await stepProposal(body, ctx)
@@ -62,7 +67,7 @@ export const handler = async (event) => {
 }
 
 // ---- Step 1: capture the lead before the price is shown ----------------------
-async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel }) {
+async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel, event }) {
   const leadId = newLeadId()
 
   // Capturing the lead must never fail because of email: log first, then
@@ -70,6 +75,13 @@ async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel 
   await logLead(row({
     action: 'quote', leadId, contact, answers, quote, addOnLabels,
     status: quote.needsReview ? 'Needs review' : 'Saw price',
+  }))
+
+  // GoHighLevel: contact + tags (+ deal in "Quote Requested"). Never blocks the quote.
+  const ghl = await addQuoteLead({ contact, needsReview: quote.needsReview, value: quote.pick?.exact })
+  if (!ghl.ok || ghl.note) console.error('GHL quote lead:', ghl.note)
+  await safe('save lead', () => quoteStore(event).setJSON(leadId, {
+    leadId, contactId: ghl.contactId || null, opportunityId: ghl.opportunityId || null, at: new Date().toISOString(),
   }))
 
   if (quote.needsReview) {
@@ -87,7 +99,7 @@ async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel 
     subject: quote.needsReview
       ? `REVIEW: ${contact.business_name} — ${quote.reviewReason}`
       : `New lead: ${contact.business_name} — saw ${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/mo`,
-    html: notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel }),
+    html: notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel, ghl }),
     text: `${leadId} ${contact.business_name} ${contact.contact_email} ${contact.contact_phone}`,
   }))
 
@@ -100,7 +112,7 @@ async function stepLead({ contact, answers, quote, addOnLabels, startMonthLabel 
 }
 
 // ---- Step 2: email the proposal for the option they picked -------------------
-async function stepProposal(body, { contact, answers, quote, addOnLabels, startMonthLabel }) {
+async function stepProposal(body, { contact, answers, quote, addOnLabels, startMonthLabel, event }) {
   const { leadId, token } = body
   if (!verifyLead(leadId, token)) return json(403, { error: 'Bad lead token' })
 
@@ -117,14 +129,14 @@ async function stepProposal(body, { contact, answers, quote, addOnLabels, startM
     return json(200, { ok: true, leadId, needsReview: true })
   }
 
-  const link = acceptUrl(leadId)
+  const link = acceptUrl(leadId, event)
   const pdfBytes = await buildProposalPdf({ leadId, contact, answers, quote, acceptLink: link, startMonthLabel })
   const sent = await sendEmail({
     to: contact.contact_email,
     replyTo: COMPANY.email,
     subject: `Your cleaning proposal from ${COMPANY.shortName}: ${dollars(quote.pick.low)}–${dollars(quote.pick.high)}/month`,
     html: proposalClientHtml({ contact, quote, link }),
-    text: `Hi ${contact.contact_name}, your estimated monthly price is ${dollars(quote.pick.low)}–${dollars(quote.pick.high)} (${quote.pick.label}). Your proposal is attached. Accept and start onboarding: ${link}`,
+    text: `Hi ${contact.contact_name}, your estimated monthly price is ${dollars(quote.pick.low)}–${dollars(quote.pick.high)} (${quote.pick.label}). Your proposal is attached. Book your walkthrough: ${link}`,
     attachments: [{ filename: `Premier-Janitorial-Proposal-${leadId}.pdf`, content: Buffer.from(pdfBytes).toString('base64') }],
   })
 
@@ -135,6 +147,10 @@ async function stepProposal(body, { contact, answers, quote, addOnLabels, startM
   }
 
   await logLead(row({ action: 'update', leadId, contact, answers, quote, addOnLabels, status: 'Quoted' }))
+  // Tag "quote emailed": this is what starts the day 3 / day 7 follow-ups in GHL.
+  const saved = await safe('read lead', () => quoteStore(event).get(leadId, { type: 'json' }))
+  const tagged = await tagQuoteContact(saved?.contactId, QUOTE_TAGS.emailed)
+  if (!tagged.ok) console.error('GHL quote emailed tag:', tagged.note)
   return json(200, { ok: true, leadId, needsReview: false, emailed: sent.sent })
 }
 
@@ -191,9 +207,10 @@ function proposalClientHtml({ contact, quote, link }) {
 <div style="background:#F4F1EC;border-left:4px solid #C8A671;padding:18px 20px;margin:0 0 20px">
 <div style="font-size:11px;letter-spacing:1.5px;color:#506C90;font-weight:bold">ESTIMATED MONTHLY PRICE</div>
 <div style="font-family:Georgia,serif;font-size:28px;font-weight:bold;margin:6px 0">${dollars(quote.pick.low)} – ${dollars(quote.pick.high)}</div>
-<div style="font-size:13px;color:#324A6E">${esc(quote.pick.label)} · price locked within ±${Math.round(CLIENT_QUOTE.lockPercent * 100)}% pending your video walkthrough</div></div>
-<p style="text-align:center;margin:28px 0"><a href="${esc(link)}" style="background:#0A1628;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:bold;font-size:15px;display:inline-block">Accept &amp; start onboarding</a></p>
-<p style="font-size:14px;line-height:1.5;color:#324A6E;margin:0">Next, you'll record a quick 2–4 minute video walkthrough on your phone. No site visit, no sales pitch.<br><br>Have a question? Just reply to this email or call ${esc(COMPANY.phone)}.</p>`)
+<div style="font-size:13px;color:#324A6E">${esc(quote.pick.label)} · price locked within ±${Math.round(CLIENT_QUOTE.lockPercent * 100)}% pending your walkthrough</div></div>
+${quote.postConstruction ? `<div style="border:1px solid #DDE5EE;padding:14px 20px;margin:0 0 20px"><div style="font-size:11px;letter-spacing:1.5px;color:#506C90;font-weight:bold">POST-CONSTRUCTION CLEANUP · ONE-TIME</div><div style="font-family:Georgia,serif;font-size:22px;font-weight:bold;margin:6px 0">${dollars(quote.postConstruction.low)} – ${dollars(quote.postConstruction.high)}</div><div style="font-size:13px;color:#324A6E">${esc(quote.postConstruction.phases.map(p => p.label).join(' + '))}</div></div>` : ''}
+<p style="text-align:center;margin:28px 0"><a href="${esc(link)}" style="background:#0A1628;color:#fff;text-decoration:none;padding:14px 28px;border-radius:8px;font-weight:bold;font-size:15px;display:inline-block">Book my walkthrough</a></p>
+<p style="font-size:14px;line-height:1.5;color:#324A6E;margin:0">Next, we set up a short in-person walkthrough of your space, then send your final price and agreement to sign.<br><br>Have a question? Just reply to this email or call ${esc(COMPANY.phone)}.</p>`)
 }
 
 function reviewClientHtml({ contact }) {
@@ -202,7 +219,7 @@ function reviewClientHtml({ contact }) {
 <p style="font-size:15px;line-height:1.5;margin:0">Thanks for your request for ${esc(contact.business_name)}. Spaces like yours are priced individually, so we'll reach out within one business day with your quote.<br><br>Questions? Reply to this email or call ${esc(COMPANY.phone)}.</p>`)
 }
 
-function notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel }) {
+function notifyHtml({ leadId, contact, answers, quote, addOnLabels, startMonthLabel, ghl }) {
   const r = (k, v) => `<tr><td style="padding:4px 12px 4px 0;color:#506C90;font-size:13px">${k}</td><td style="font-size:13px">${esc(v)}</td></tr>`
   return shell(`
 <div style="font-size:18px;font-weight:bold;margin:0 0 12px">${quote.needsReview ? 'Needs review' : 'New lead — saw their price'} — ${esc(contact.business_name)}</div>
@@ -218,6 +235,8 @@ ${r('Floors', answers.floor_mix)}
 ${r('Restrooms', answers.restrooms)}
 ${r('Frequency', quote.frequencyId ?? answers.frequency)}
 ${r('Add-ons', addOnLabels || 'none')}
+${quote.postConstruction ? r('Post-construction', `${quote.postConstruction.phases.map(p => `${p.label} $${p.perSqft}/sq ft`).join(' + ')} = ${dollars(quote.postConstruction.low)} – ${dollars(quote.postConstruction.high)} one-time (exact ${dollars(quote.postConstruction.exact)})`) : ''}
 ${r('Start month', startMonthLabel || 'no preference')}
+${r('GoHighLevel', !ghl ? 'not tried' : !ghl.ok ? `NOT added: ${ghl.note}` : ghl.opportunityId ? 'contact + deal in Quote Requested' : `contact added, no deal (${ghl.note})`)}
 </table>`)
 }

@@ -16,11 +16,13 @@ export const PRICING = {
   targetMargin: 0.35,              // 35%+
 
   // -------- The number that actually drives bids ---------------------------
-  billableRate: 75.00,             // $/hr
+  // Recurring rates are set per frequency in FREQUENCIES below.
+  billableRate: 75.00,             // $/hr, fallback if a frequency has no rate
 
   // -------- Time-per-task (minutes) ----------------------------------------
   minutesPerRestroom: 6,
   minutesPerBin: 0.5,              // applies to trash + recycle bins
+  minutesPerExamRoom: 3,           // medical/dental only: exam rooms + operatories
 }
 
 // Production rates (sqft per hour) for cleanable floor area
@@ -34,8 +36,17 @@ export const PRODUCTION_RATES = {
   church:         4000,
 }
 
-// Production rate for hard floor surfaces (regardless of facility type)
-export const HARD_FLOOR_RATE = 2000
+// Production rates (sqft per hour) for hard floor, by facility type.
+// Warehouse concrete is open and machine-friendly, so it runs much faster.
+export const HARD_FLOOR_RATES = {
+  open_office:    2000,
+  mixed_office:   2000,
+  medical_dental: 2000,
+  warehouse:      8500,
+  retail:         2000,
+  school:         2000,
+  church:         2000,
+}
 
 // Facility type display labels (used in the UI)
 export const FACILITY_TYPES = [
@@ -56,14 +67,14 @@ export const CONDITIONS = [
   { id: 'disaster', label: 'Disaster',       multiplier: 1.50, blurb: 'Neglected, deep cleaning required' },
 ]
 
-// Frequency multipliers (cleanings per month)
+// Frequency: cleanings per month, and the billable rate ($/hr) at that frequency
 export const FREQUENCIES = [
-  { id: '1x_week', label: '1× per week',         perWeek: 1, perMonth: 4.33 },
-  { id: '2x_week', label: '2× per week',         perWeek: 2, perMonth: 8.67 },
-  { id: '3x_week', label: '3× per week',         perWeek: 3, perMonth: 13.00 },
-  { id: '4x_week', label: '4× per week',         perWeek: 4, perMonth: 17.33 },
-  { id: '5x_week', label: '5× per week (M–F)',   perWeek: 5, perMonth: 21.67 },
-  { id: '7x_week', label: '7× per week (daily)', perWeek: 7, perMonth: 30.33 },
+  { id: '1x_week', label: '1× per week',         perWeek: 1, perMonth: 4.33, billableRate: 75.00 },
+  { id: '2x_week', label: '2× per week',         perWeek: 2, perMonth: 8.67, billableRate: 75.00 },
+  { id: '3x_week', label: '3× per week',         perWeek: 3, perMonth: 13.00, billableRate: 65.00 },
+  { id: '4x_week', label: '4× per week',         perWeek: 4, perMonth: 17.33, billableRate: 65.00 },
+  { id: '5x_week', label: '5× per week (M–F)',   perWeek: 5, perMonth: 21.67, billableRate: 62.00 },
+  { id: '7x_week', label: '7× per week (daily)', perWeek: 7, perMonth: 30.33, billableRate: 62.00 },
 ]
 
 // Branding

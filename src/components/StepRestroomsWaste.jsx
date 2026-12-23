@@ -47,6 +47,19 @@ export default function StepRestroomsWaste({ facility, setFacility, errors }) {
             onChange={update('recycle_bins')}
           />
         </Field>
+
+        {facility.facility_type === 'medical_dental' && (
+          <Field
+            label="How many exam rooms or operatories?"
+            hint="Optional. Adds 3 minutes per room, per visit"
+            error={errors?.exam_rooms}
+          >
+            <NumberInput
+              value={facility.exam_rooms}
+              onChange={update('exam_rooms')}
+            />
+          </Field>
+        )}
       </div>
     </div>
   )

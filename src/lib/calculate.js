@@ -5,7 +5,7 @@
 import {
   PRICING,
   PRODUCTION_RATES,
-  HARD_FLOOR_RATE,
+  HARD_FLOOR_RATES,
   CONDITIONS,
   FREQUENCIES,
   FACILITY_TYPES,
@@ -22,7 +22,7 @@ import {
  *   {
  *     contact:      { business_name, contact_name, contact_email, contact_phone, site_address }
  *     agreement:    { agreement_date, service_start_date, service_days_hours }
- *     facility:     { facility_type, sqft_carpet, sqft_hard_floor, restrooms, trash_bins, recycle_bins,
+ *     facility:     { facility_type, sqft_carpet, sqft_hard_floor, restrooms, trash_bins, recycle_bins, exam_rooms,
  *                     condition, frequency }
  *     areas:        { lobby: { selected, quantity }, ... }
  *     custom_notes: string
@@ -33,23 +33,31 @@ import {
  */
 export function computeBid({ contact, agreement, facility, areas, custom_notes }) {
   const productionRate = PRODUCTION_RATES[facility.facility_type] ?? PRODUCTION_RATES.mixed_office
+  const hardFloorRate = HARD_FLOOR_RATES[facility.facility_type] ?? HARD_FLOOR_RATES.mixed_office
   const conditionDef = CONDITIONS.find(c => c.id === facility.condition) ?? CONDITIONS[1]
   const frequencyDef = FREQUENCIES.find(f => f.id === facility.frequency) ?? FREQUENCIES[2]
 
+  const billableRate = frequencyDef.billableRate ?? PRICING.billableRate
+
   // Step 1 — Base time (in hours)
   const carpetHours = (facility.sqft_carpet || 0) / productionRate
-  const hardFloorHours = (facility.sqft_hard_floor || 0) / HARD_FLOOR_RATE
+  const hardFloorHours = (facility.sqft_hard_floor || 0) / hardFloorRate
   const restroomHours = ((facility.restrooms || 0) * PRICING.minutesPerRestroom) / 60
   const binHours =
     (((facility.trash_bins || 0) + (facility.recycle_bins || 0)) * PRICING.minutesPerBin) / 60
 
-  const subtotalHours = carpetHours + hardFloorHours + restroomHours + binHours
+  // Exam rooms count only for medical/dental, even if a value was typed before the type changed.
+  const examRoomHours = facility.facility_type === 'medical_dental'
+    ? ((facility.exam_rooms || 0) * PRICING.minutesPerExamRoom) / 60
+    : 0
+
+  const subtotalHours = carpetHours + hardFloorHours + restroomHours + binHours + examRoomHours
 
   // Step 2 — Apply condition
   const totalHoursPerClean = subtotalHours * conditionDef.multiplier
 
   // Step 3 — Price
-  const pricePerClean = totalHoursPerClean * PRICING.billableRate
+  const pricePerClean = totalHoursPerClean * billableRate
   const cleaningsPerMonth = frequencyDef.perMonth
   const monthlyBid = pricePerClean * cleaningsPerMonth
 
@@ -61,7 +69,7 @@ export function computeBid({ contact, agreement, facility, areas, custom_notes }
     custom_notes: (custom_notes || '').trim(),
     calculation: {
       production_rate_used: productionRate,
-      hard_floor_rate_used: HARD_FLOOR_RATE,
+      hard_floor_rate_used: hardFloorRate,
       condition_multiplier: conditionDef.multiplier,
       cleanings_per_week: frequencyDef.perWeek,
       cleanings_per_month: cleaningsPerMonth,
@@ -70,12 +78,13 @@ export function computeBid({ contact, agreement, facility, areas, custom_notes }
         hard_floor: round(hardFloorHours, 3),
         restrooms: round(restroomHours, 3),
         bins: round(binHours, 3),
+        exam_rooms: round(examRoomHours, 3),
         subtotal: round(subtotalHours, 3),
       },
       total_hours_per_clean: round(totalHoursPerClean, 3),
       price_per_clean: round(pricePerClean, 2),
       monthly_bid: round(monthlyBid, 2),
-      billable_rate: PRICING.billableRate,
+      billable_rate: billableRate,
     },
     scope_blocks: buildScopeBlocks(areas),
     meta: {

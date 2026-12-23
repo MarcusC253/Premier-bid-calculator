@@ -80,10 +80,9 @@ npm run preview
 ### Change the billable rate
 
 ```js
-export const PRICING = {
-  // ...
-  billableRate: 75.00,   // ← change this number, save, redeploy
-}
+export const FREQUENCIES = [
+  { id: '3x_week', /* ... */ billableRate: 65.00 },   // ← each frequency has its own rate
+]
 ```
 
 ### Change a production rate

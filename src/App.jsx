@@ -40,6 +40,7 @@ const initialFacility = {
   restrooms: 0,
   trash_bins: 0,
   recycle_bins: 0,
+  exam_rooms: 0,
   condition: '',
   frequency: '',
 }

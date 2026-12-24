@@ -18,7 +18,7 @@ export const WALKTHROUGH_TYPES = [
       'Walk us through on your phone: lobby, hallways, restrooms, breakroom and work areas.',
       'We send your written quote the same day.',
     ],
-    calendarUrl: '',
+    calendarUrl: 'https://api.leadconnectorhq.com/widget/booking/tMirsZOmb37tKjrCmq6N',
   },
   {
     id: 'in_person',

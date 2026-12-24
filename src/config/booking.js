@@ -30,7 +30,7 @@ export const WALKTHROUGH_TYPES = [
       'Show us the space and tell us what matters most to you.',
       'We send your written quote within 24 hours.',
     ],
-    calendarUrl: '',
+    calendarUrl: 'https://api.leadconnectorhq.com/widget/booking/qBdKMGYXhnAD4y5J4wxE',
   },
 ]
 

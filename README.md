@@ -280,7 +280,13 @@ Built with React 18, Vite 5, and Tailwind 3.
 
 ---
 
+## Book a walkthrough (`/book`)
+
+Prospects choose a 10-minute video or in-person walkthrough and book a time on that type's GoHighLevel calendar. Wording and calendars: `src/config/booking.js`.
+
 ## Client instant quote (`/quote`) — v3, Phase 1
+
+**Hidden since Dec 2026:** `/quote` goes to `/book`. Set `INSTANT_QUOTE_ON = true` in `src/config/booking.js` to bring it back. `/quote/accepted` still works for quotes already sent.
 
 A phone-first, self-serve quote for prospects at `bid.premierjanservices.com/quote`.
 The Consultant view at `/` is unchanged.

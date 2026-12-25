@@ -7,6 +7,9 @@
 // empty, the page asks people to call instead of showing times.
 // ============================================================================
 
+// Client instant quote at /quote. Hidden Dec 2026 in favor of /book. true brings it back.
+export const INSTANT_QUOTE_ON = false
+
 export const WALKTHROUGH_TYPES = [
   {
     id: 'video',

@@ -146,6 +146,7 @@ export function buildProposal(state) {
     totalSuffix: ' / month',
     calculated: calc,
     servicePrice,
+    serviceDays: days || '', // saved to the GHL contact's Service Days field on Send
     applianceMonthly: applMonthly,
     minMonthly: RECURRING_RULES.minMonthly,
     belowFloor: servicePrice > 0 && servicePrice < RECURRING_RULES.minMonthly,

@@ -62,7 +62,7 @@ export const handler = async (event) => {
   }
 
   const dealName = `${proposal.client.business} - ${proposal.kind === 'one_time' ? 'one-time' : 'recurring'}`
-  const ghl = await markProposalSent({ client: proposal.client, dealName, value: proposal.total })
+  const ghl = await markProposalSent({ client: proposal.client, dealName, value: proposal.total, serviceDays: proposal.serviceDays })
 
   record.ghl = ghl
   try { await db.setJSON(id, record) } catch (err) { console.error('save (ghl status) failed', err) }

@@ -48,7 +48,7 @@ async function findStage(stageName, preferPipelineId) {
 }
 
 /** Send: contact + deal in Proposal Sent. Returns { ok, contactId, opportunityId, note } */
-export async function markProposalSent({ client, dealName, value }) {
+export async function markProposalSent({ client, dealName, value, serviceDays }) {
   if (!env('GHL_API_KEY')) return { ok: false, note: 'GHL_API_KEY not set' }
   try {
     const parts = (client.contact || '').trim().split(/\s+/)
@@ -67,6 +67,7 @@ export async function markProposalSent({ client, dealName, value }) {
       },
     })
     const contactId = contact?.id
+    const daysNote = await saveServiceDays(contactId, serviceDays)
     const { pipelineId, stageId } = await findStage('Proposal Sent')
     const { opportunities = [] } = await ghl(`/opportunities/search?location_id=${location()}&contact_id=${contactId}&pipeline_id=${pipelineId}&status=open`)
     // Safety: only reuse a deal that really belongs to this contact.
@@ -89,10 +90,30 @@ export async function markProposalSent({ client, dealName, value }) {
     } else {
       await ghl(`/opportunities/${opportunityId}`, { method: 'PUT', body: update })
     }
-    return { ok: true, contactId, opportunityId, pipelineId, dealName }
+    return { ok: true, contactId, opportunityId, pipelineId, dealName, ...(daysNote ? { serviceDaysNote: daysNote } : {}) }
   } catch (err) {
     console.error('GHL send step failed', err)
     return { ok: false, note: String(err.message || err).slice(0, 300) }
+  }
+}
+
+/**
+ * Fill the contact's "Service Days" field (key service_days) so the
+ * onboarding "You're all set" email can name the cleaning days.
+ * Never fails the send: returns a note if GHL refuses.
+ */
+async function saveServiceDays(contactId, serviceDays) {
+  const days = (serviceDays || '').trim()
+  if (!contactId || !days) return ''
+  try {
+    await ghl(`/contacts/${contactId}`, {
+      method: 'PUT',
+      body: { customFields: [{ key: 'service_days', field_value: days }] },
+    })
+    return ''
+  } catch (err) {
+    console.error('GHL service days failed', err)
+    return String(err.message || err).slice(0, 200)
   }
 }
 

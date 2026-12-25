@@ -35,6 +35,7 @@ export const RECURRING_RULES = {
   cureDays: 30,
   earlyCancelMultiple: 2.5,
   minMonthly: 465, // floor price (Marcus, Dec 17 2026): the calculator never quotes below this
+  costOfLivingPct: 3, // yearly cost of living increase (Marcus, Dec 25 2026)
 }
 
 // One-time jobs: billable labor rate and payment terms.
@@ -95,6 +96,7 @@ export function buildTerms(p) {
   return [
     'This is a monthly service agreement that continues month to month until terminated as described below.',
     `The cost of service is ${money(p.total)} per month, payable on the 1st of the month following the month of service.`,
+    `To keep up with the rising cost of living, the monthly cost of service will increase by ${r.costOfLivingPct}% each year on the anniversary of the start date.`,
     `Start date is ${start}. ${days}`,
     `Cleaning chemicals and equipment to perform this service will be supplied by Premier Janitorial Services LLC.${supplies}`,
     DUSTING_TERM,
